@@ -1,0 +1,62 @@
+---
+# With nothing plugged into the rear jacks or the GPU (or no sound card at
+# all), Windows has no usable speaker for Sunshine to capture. Sunshine switches to this virtual one for
+# the length of a stream and plays it on the client.
+#
+# The MTT project's own audio driver is not usable here: it is a kernel
+# driver without a Microsoft signature, so Windows refuses to start it.
+- name: Remove the unsigned MTT audio driver if an earlier run installed it
+  ansible.windows.win_powershell:
+    script: |
+      $Ansible.Changed = $false
+      Get-PnpDevice | Where-Object HardwareID -contains 'ROOT\VirtualAudioDriver' | ForEach-Object {
+        pnputil /remove-device $_.InstanceId | Out-Null
+        $Ansible.Changed = $true
+      }
+      Get-WindowsDriver -Online | Where-Object OriginalFileName -like '*virtualaudiodriver.inf' | ForEach-Object {
+        pnputil /delete-driver $_.Driver /uninstall /force | Out-Null
+        $Ansible.Changed = $true
+      }
+
+- name: Check for the virtual audio cable
+  ansible.windows.win_powershell:
+    script: |
+      $Ansible.Changed = $false
+      [bool](Get-PnpDevice -Class MEDIA -PresentOnly | Where-Object FriendlyName -like '*VB-Audio Virtual Cable*')
+  register: windows_streaming_vbcable_present
+
+- name: Install the virtual audio cable
+  when: not windows_streaming_vbcable_present.output[0]
+  block:
+    - name: Download VB-CABLE
+      ansible.windows.win_get_url:
+        url: "{{ windows_streaming_vbcable_url }}"
+        dest: 'C:\Windows\Temp\vbcable.zip'
+
+    - name: Unpack VB-CABLE
+      community.windows.win_unzip:
+        src: 'C:\Windows\Temp\vbcable.zip'
+        dest: 'C:\Windows\Temp\vbcable'
+
+    - name: Trust the VB-Audio publisher certificate
+      ansible.windows.win_powershell:
+        script: |
+          $signer = (Get-AuthenticodeSignature 'C:\Windows\Temp\vbcable\vbaudio_cable64_win10.cat').SignerCertificate
+          $store = Get-Item Cert:\LocalMachine\TrustedPublisher
+          $store.Open('ReadWrite'); $store.Add($signer); $store.Close()
+
+    - name: Run the VB-CABLE installer
+      ansible.windows.win_powershell:
+        script: |
+          Start-Process 'C:\Windows\Temp\vbcable\VBCABLE_Setup_x64.exe' -ArgumentList '-i', '-h' -Wait
+          Start-Sleep 5
+          $device = Get-PnpDevice -Class MEDIA -PresentOnly | Where-Object FriendlyName -like '*VB-Audio Virtual Cable*'
+          if (-not $device -or $device.Status -ne 'OK') { $Ansible.Failed = $true }
+
+    - name: Remove the VB-CABLE download
+      ansible.windows.win_file:
+        path: 'C:\Windows\Temp\{{ item }}'
+        state: absent
+      loop:
+        - vbcable
+        - vbcable.zip

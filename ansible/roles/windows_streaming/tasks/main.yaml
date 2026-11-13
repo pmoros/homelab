@@ -1,0 +1,161 @@
+---
+- name: Fail early without a Sunshine password or a static address
+  ansible.builtin.assert:
+    that:
+      - windows_streaming_sunshine_password | length >= 12
+      - windows_streaming_address is defined
+    fail_msg: >-
+      SUNSHINE_PASSWORD must be set (run through `mise run ansible-windows`) and
+      windows_streaming_address must be set for the host in the inventory.
+
+# Windows only opens SSH and Sunshine's ports on Private networks.
+- name: Mark the LAN as a private network
+  ansible.windows.win_powershell:
+    script: |
+      $public = Get-NetConnectionProfile | Where-Object NetworkCategory -eq 'Public'
+      if ($public) { $public | Set-NetConnectionProfile -NetworkCategory Private } else { $Ansible.Changed = $false }
+
+- name: Read the installed NVIDIA driver version
+  when: windows_streaming_gpu
+  ansible.windows.win_powershell:
+    script: |
+      $Ansible.Changed = $false
+      $driver = Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' |
+        Where-Object DisplayName -like 'NVIDIA Graphics Driver*' | Select-Object -First 1
+      if ($driver) { $driver.DisplayVersion } else { '0' }
+  register: windows_streaming_nvidia_installed
+
+- name: Update the NVIDIA driver
+  when:
+    - windows_streaming_gpu
+    - windows_streaming_nvidia_installed.output[0] is version(windows_streaming_nvidia_min_version, '<')
+  block:
+    - name: Download the NVIDIA driver
+      ansible.windows.win_get_url:
+        url: "{{ windows_streaming_nvidia_url }}"
+        dest: 'C:\Windows\Temp\nvidia-driver.exe'
+
+    - name: Install the NVIDIA driver
+      ansible.windows.win_command: 'C:\Windows\Temp\nvidia-driver.exe -s -noreboot -clean'
+      register: windows_streaming_nvidia_install
+      # 1 = installed, reboot required
+      failed_when: windows_streaming_nvidia_install.rc not in [0, 1]
+
+    - name: Reboot to load the NVIDIA driver
+      ansible.windows.win_reboot:
+
+    - name: Remove the driver installer
+      ansible.windows.win_file:
+        path: 'C:\Windows\Temp\nvidia-driver.exe'
+        state: absent
+
+- name: Check the GPU is working inside Windows
+  when: windows_streaming_gpu
+  ansible.windows.win_powershell:
+    script: |
+      $Ansible.Changed = $false
+      $gpu = Get-CimInstance Win32_VideoController | Where-Object Name -like 'NVIDIA*'
+      if (-not $gpu -or $gpu.ConfigManagerErrorCode -ne 0) {
+        $Ansible.Failed = $true
+        "NVIDIA adapter error code: $($gpu.ConfigManagerErrorCode)"
+      }
+
+- name: Give the GPU a display to render
+  ansible.builtin.import_tasks: virtual_display.yaml
+  when: windows_streaming_gpu
+
+- name: Give Windows a speaker for stream audio
+  ansible.builtin.import_tasks: virtual_audio.yaml
+
+- name: Install Sunshine
+  ansible.windows.win_package:
+    path: "{{ windows_streaming_sunshine_url }}"
+    arguments: /qn /norestart
+    creates_path: '{{ windows_streaming_sunshine_dir }}\sunshine.exe'
+
+- name: Configure Sunshine
+  ansible.windows.win_template:
+    src: sunshine.conf.j2
+    dest: '{{ windows_streaming_sunshine_dir }}\config\sunshine.conf'
+  notify: Restart sunshine
+
+# `--creds` rewrites the stored hash every time, so only run it when the
+# web UI rejects the wanted credentials.
+- name: Check the Sunshine web UI credentials
+  ansible.windows.win_command: >-
+    curl.exe --silent --insecure --output NUL --write-out "%{http_code}"
+    --user "{{ windows_streaming_sunshine_username }}:{{ windows_streaming_sunshine_password }}"
+    https://localhost:47990/api/config
+  register: windows_streaming_creds
+  changed_when: false
+  failed_when: false
+  no_log: true
+
+- name: Set the Sunshine web UI credentials
+  ansible.windows.win_command: >-
+    "{{ windows_streaming_sunshine_dir }}\sunshine.exe" --creds
+    "{{ windows_streaming_sunshine_username }}" "{{ windows_streaming_sunshine_password }}"
+  when: windows_streaming_creds.stdout != '200'
+  no_log: true
+  notify: Restart sunshine
+
+- name: Ensure Sunshine runs at boot
+  ansible.windows.win_service:
+    name: SunshineService
+    start_mode: auto
+    state: started
+
+- name: Apply Sunshine changes before the address moves
+  ansible.builtin.meta: flush_handlers
+
+- name: Read the current IPv4 configuration
+  ansible.windows.win_powershell:
+    script: |
+      $Ansible.Changed = $false
+      (Get-NetIPAddress -AddressFamily IPv4 -InterfaceAlias Ethernet).IPAddress
+  register: windows_streaming_current_address
+
+# Fire and forget: this very connection dies when the address changes.
+- name: Switch to the static address
+  ansible.windows.win_powershell:
+    script: |
+      $address = @{
+        InterfaceAlias = 'Ethernet'
+        IPAddress      = '{{ windows_streaming_address }}'
+        PrefixLength   = {{ windows_streaming_prefix }}
+        DefaultGateway = '{{ windows_streaming_gateway }}'
+      }
+      $job = {
+        param($address, $dns)
+        Start-Sleep 3
+        Set-NetIPInterface -InterfaceAlias Ethernet -Dhcp Disabled
+        Get-NetIPAddress -InterfaceAlias Ethernet -AddressFamily IPv4 | Remove-NetIPAddress -Confirm:$false
+        Get-NetRoute -InterfaceAlias Ethernet -DestinationPrefix 0.0.0.0/0 -ErrorAction SilentlyContinue |
+          Remove-NetRoute -Confirm:$false
+        New-NetIPAddress @address
+        Set-DnsClientServerAddress -InterfaceAlias Ethernet -ServerAddresses $dns
+      }
+      # A scheduled task outlives the SSH session that is about to drop.
+      $action = New-ScheduledTaskAction -Execute powershell.exe -Argument (
+        '-NoProfile -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes(
+          "& {$job} " + "@{InterfaceAlias='Ethernet';IPAddress='$($address.IPAddress)';" +
+          "PrefixLength=$($address.PrefixLength);DefaultGateway='$($address.DefaultGateway)'} " +
+          "'{{ windows_streaming_dns }}'")))
+      Register-ScheduledTask -TaskName homelab-static-address -Action $action -User SYSTEM -RunLevel Highest -Force |
+        Out-Null
+      Start-ScheduledTask -TaskName homelab-static-address
+  when: windows_streaming_address not in windows_streaming_current_address.output
+
+- name: Wait for Windows on its static address
+  ansible.builtin.wait_for:
+    host: "{{ windows_streaming_address }}"
+    port: 22
+    timeout: 120
+  delegate_to: localhost
+  when: windows_streaming_address not in windows_streaming_current_address.output
+
+- name: Remove the one-shot address task
+  ansible.windows.win_powershell:
+    script: |
+      $task = Get-ScheduledTask -TaskName homelab-static-address -ErrorAction SilentlyContinue
+      if ($task) { $task | Unregister-ScheduledTask -Confirm:$false } else { $Ansible.Changed = $false }

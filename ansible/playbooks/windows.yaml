@@ -1,0 +1,6 @@
+---
+- name: Windows 11 game-stream host (Sunshine)
+  hosts: windows
+  gather_facts: false
+  roles:
+    - windows_streaming

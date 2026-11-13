@@ -55,6 +55,8 @@ mise run ansible-pve    # converge the PVE host
 mise run lint           # all pre-commit hooks
 mise run test           # tofu validate + unit tests (mocked provider) + ansible-lint + static scenarios
 mise run acceptance     # read-only acceptance scenarios against the live host
+mise run ansible-windows # converge the Windows 11 VM as a Sunshine stream host
+mise run windows-desktop # stream the Windows 11 desktop with Moonlight
 ```
 
 ## Workflow: trunk-based + release-please
@@ -85,6 +87,6 @@ infra/     OpenTofu root module, modules/{vm,windows_vm}, tests/ (mocked provide
 ansible/   inventory, playbooks, roles (host passthrough, guest baseline, nvidia)
 secrets/   sops-encrypted env files (safe in git)
 scripts/   apply guard, inventory gen, bootstrap, encryption checks
-docs/      bootstrap + offline-access runbooks, ADRs
+docs/      bootstrap, offline-access and windows-streaming runbooks, ADRs
 tests/     acceptance scenarios (Gherkin)
 ```

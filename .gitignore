@@ -21,3 +21,7 @@ crash.log
 
 # --- OS/editor noise ---
 .DS_Store
+
+# --- Python (acceptance tests) ---
+__pycache__/
+.pytest_cache/
