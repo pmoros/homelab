@@ -5,7 +5,7 @@ output "guests" {
       ip     = module.ubuntu_gpu.ipv4_address
       user   = var.admin_username
       type   = "vm"
-      groups = ["gpu"]
+      groups = ["gpu", "tailnet"]
     }
     (module.ubuntu_server.name) = {
       ip     = module.ubuntu_server.ipv4_address
@@ -30,4 +30,16 @@ output "disk_budget_gb" {
     allocated = local.allocated_disk_gb
     free      = var.datastore_capacity_gb - local.allocated_disk_gb
   }
+}
+
+output "tailscale_auth_key_router" {
+  description = "Join key for trinity (tag:subnet-router); read by scripts/with-tailscale-keys.sh"
+  value       = tailscale_tailnet_key.router.key
+  sensitive   = true
+}
+
+output "tailscale_auth_key_server" {
+  description = "Join key for tailnet guests (tag:server); read by scripts/with-tailscale-keys.sh"
+  value       = tailscale_tailnet_key.server.key
+  sensitive   = true
 }

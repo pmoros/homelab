@@ -1,6 +1,7 @@
 """Step definitions for tests/acceptance/features/*.feature."""
 
 import json
+import os
 import re
 import time
 
@@ -8,7 +9,7 @@ from pytest_bdd import given, parsers, scenarios, then, when
 
 from conftest import (
     GPU_VMS, GUEST_IPS, HOST, REPO, config, ensure_gpu_vm, gpu_name, guest, guests,
-    host, repo_cmd, shut_down, start, status, vmid, wait_for,
+    host, repo_cmd, run, shut_down, start, status, tailnet_peers, tailnet_prefs, vmid, wait_for,
 )
 
 scenarios("features")
@@ -562,3 +563,120 @@ def runbook_matches_repo(ctx):
     assert HOST in (REPO / "mise.toml").read_text()
     role_defaults = (REPO / "ansible/roles/pve_passthrough/defaults/main.yaml").read_text()
     assert RESCUE_TITLE in role_defaults and RESCUE_TITLE in ctx["doc"]
+
+
+# --- remote access -----------------------------------------------------------
+
+TAILNET_SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-i", os.path.expanduser("~/.ssh/homelab"),
+               "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR"]
+
+
+@given("my Mac is signed in to the tailnet")
+def mac_on_tailnet():
+    assert tailnet_peers() is not None
+
+
+@when(parsers.parse('I look at "{first}" and "{second}" on the tailnet'))
+def look_at_two_peers(ctx, first, second):
+    peers = tailnet_peers()
+    ctx["peers"] = {name: peers[name] for name in (first, second)}
+
+
+@when(parsers.re(r'I look at "(?P<name>[\w-]+)" on the tailnet'))
+def look_at_peer(ctx, name):
+    ctx["peers"] = {name: tailnet_peers()[name]}
+
+
+@then(parsers.parse('"{name}" is online and tagged "{tag}"'))
+def peer_online_tagged(ctx, name, tag):
+    assert ctx["peers"][name]["Online"], name
+    assert ctx["peers"][name].get("Tags") == [tag], name
+
+
+@then("neither node key expires")
+def keys_do_not_expire(ctx):
+    for name, peer in ctx["peers"].items():
+        assert not peer.get("KeyExpiry"), f"{name} node key expires at {peer.get('KeyExpiry')}"
+
+
+@then(parsers.parse("it is approved to route {cidr}"))
+def peer_routes(ctx, cidr):
+    (peer,) = ctx["peers"].values()
+    assert cidr in (peer.get("PrimaryRoutes") or []), "route advertised but not approved (autoApprovers)"
+
+
+@then(parsers.parse('"tailscale ping" reaches "{first}" and "{second}"'))
+def tailscale_ping(first, second):
+    for name in (first, second):
+        result = run(["tailscale", "ping", "--c", "1", "--timeout", "10s", name], timeout=30)
+        assert result.returncode == 0, f"{name}: {result.stdout} {result.stderr}"
+
+
+@then(parsers.parse('I can log in over SSH as "{user}" to "{name}" by its tailnet name'))
+def ssh_by_tailnet_name(user, name):
+    result = run([*TAILNET_SSH, f"{user}@{name}", "hostname"], timeout=30)
+    assert result.returncode == 0 and result.stdout.strip() == name, result.stderr
+
+
+@when(parsers.parse('I read the Tailscale preferences of "{first}" and "{second}"'))
+def read_prefs(ctx, first, second):
+    ctx["prefs"] = {name: tailnet_prefs(name) for name in (first, second)}
+
+
+@then("Tailscale SSH is off on both")
+def tailscale_ssh_off(ctx):
+    assert not any(p["RunSSH"] for p in ctx["prefs"].values())
+
+
+@then("neither host resolves names through Tailscale")
+def no_tailscale_dns(ctx):
+    assert not any(p["CorpDNS"] for p in ctx["prefs"].values())
+    assert "100.100.100.100" not in host("cat /etc/resolv.conf").stdout
+
+
+@then("the default gateway and resolver of trinity are unchanged")
+def host_network_unchanged():
+    assert "default via 192.168.128.1 dev vmbr0" in host("ip route show default").stdout
+    assert "nameserver 192.168.128.1" in host("cat /etc/resolv.conf").stdout
+
+
+POLICY_FILE = "infra/tailscale.tf"
+
+
+@when(parsers.parse('I read the tailnet policy declared in "{path}"'))
+def read_policy(ctx, path):
+    ctx["doc"] = (REPO / path).read_text()
+
+
+@then("only tailnet admins can tag a device as a server or subnet router")
+@then("no access rule lets a tagged server initiate a connection")
+@then("the LAN route of the subnet router is approved automatically and nothing else is")
+@then("Tailscale SSH is not enabled")
+@then("MagicDNS is on")
+def policy_enforced_by_tofu_test(ctx):
+    # The assertions live in infra/tests/foundation.tftest.hcl (run "tailnet_policy");
+    # here we only make sure the policy file they test is present.
+    assert "tailscale_acl" in ctx["doc"]
+
+
+@then("it names the tailnet hosts and the LAN they route")
+def remote_runbook_hosts(ctx):
+    for needle in ("trinity", "ubuntu-gpu", "192.168.128.0/24", "tag:subnet-router", "tag:server"):
+        assert needle in ctx["doc"], needle
+
+
+@then("it says how to create the OAuth client and where its credentials live")
+def remote_runbook_oauth(ctx):
+    for needle in ("OAuth client", "TAILSCALE_OAUTH_CLIENT_ID", "secrets/prod.sops.yaml"):
+        assert needle in ctx["doc"], needle
+
+
+@then("it says how to join a new device and how to roll the join keys")
+def remote_runbook_join(ctx):
+    for needle in ("mise run ansible-pve", "mise run apply", "join key"):
+        assert needle in ctx["doc"], needle
+
+
+@then("it says what to do when ubuntu-gpu is stopped because Windows11 has the GPU")
+def remote_runbook_gpu_turns(ctx):
+    assert "Windows11" in ctx["doc"] and "jump" in ctx["doc"]

@@ -1,6 +1,7 @@
 """Shared plumbing for the acceptance scenarios: how to reach the host and
 guests, and which scenarios run in which mode (see README.md)."""
 
+import json
 import os
 import subprocess
 import time
@@ -20,6 +21,7 @@ TEST_VMS = ("Win-testing", "ubuntu-server")
 # @static scenarios that are enforced by the mocked-provider tofu tests
 # (`mise run test`) rather than by step definitions here.
 TOFU_TEST_RUNS = {
+    "The tailnet policy is declared in the repo and gives servers no way in": "tailnet_policy",
     "Virtual disks fit on the Proxmox disk with room to spare": "capacity_budgets_hold",
     "The fleet shape is enforced without touching the host": "fleet_shape, only_gpu_vms_get_passthrough",
     "The worst-case set of running guests fits in memory": "capacity_budgets_hold, rejects_oversized_gpu_vms",
@@ -44,6 +46,21 @@ def guest(name, cmd, timeout=120):
          f"pmoros@{GUEST_IPS[name]}", cmd],
         timeout=timeout,
     )
+
+
+def tailnet_peers():
+    """hostname -> peer entry from this machine's `tailscale status --json`."""
+    result = run(["tailscale", "status", "--json"], timeout=30)
+    assert result.returncode == 0, f"this machine is not on the tailnet: {result.stderr.strip()}"
+    return {p["HostName"]: p for p in (json.loads(result.stdout).get("Peer") or {}).values()}
+
+
+def tailnet_prefs(name):
+    """Tailscale preferences of a host, read over its LAN address."""
+    cmd = "tailscale debug prefs"
+    result = host(cmd) if name == "trinity" else guest(name, f"sudo {cmd}")
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
 
 
 def repo_cmd(cmd, timeout=1800):

@@ -90,3 +90,14 @@ variable "windows_iso_file_id" {
   type        = string
   default     = "local:iso/Win11_25H2_English_x64_v2.iso"
 }
+
+variable "lan_cidr" {
+  description = "Home LAN that trinity advertises to the tailnet as a subnet router"
+  type        = string
+  default     = "192.168.128.0/24"
+
+  validation {
+    condition     = can(cidrhost(var.lan_cidr, 0))
+    error_message = "lan_cidr must be a valid CIDR, e.g. 192.168.128.0/24."
+  }
+}

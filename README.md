@@ -8,8 +8,8 @@ history, enforced by tooling.
 
 | Layer | Tool | What it owns |
 |---|---|---|
-| Provisioning | OpenTofu + [bpg/proxmox](https://registry.terraform.io/providers/bpg/proxmox) | VMs, hardware mappings, images (drift-detected, plan/apply) |
-| Configuration | Ansible | PVE host hygiene + GPU passthrough boot config, in-guest baseline and NVIDIA driver |
+| Provisioning | OpenTofu + [bpg/proxmox](https://registry.terraform.io/providers/bpg/proxmox), [tailscale](https://registry.terraform.io/providers/tailscale/tailscale) | VMs, hardware mappings, images, the tailnet policy (drift-detected, plan/apply) |
+| Configuration | Ansible | PVE host hygiene + GPU passthrough boot config, in-guest baseline and NVIDIA driver, Tailscale membership |
 | Toolchain | [mise](https://mise.jdx.dev) | Pinned tools, env, tasks — the only thing you install by hand |
 | Secrets | SOPS + age | Encrypted in-repo; one age key carried via 1Password |
 | State | OpenTofu native encryption | `terraform.tfstate` committed **encrypted** (AES-GCM) |
@@ -27,6 +27,9 @@ the host itself is headless (see the [offline-access runbook](docs/runbooks/offl
 | `ubuntu-gpu` | 103 | 12 vCPU / 20 GiB / 600 GiB | yes | `192.168.128.70`, autostarts with the host |
 | `Win-testing` | 101 | 4 vCPU / 6 GiB / 100 GiB | no | runs beside either GPU VM |
 | `ubuntu-server` | 102 | 2 vCPU / 2 GiB / 30 GiB | no | `192.168.128.71`, disposable |
+
+Remote access is Tailscale: trinity is a subnet router for the LAN and
+`ubuntu-gpu` joins directly ([runbook](docs/runbooks/remote-access.md)).
 
 How the fleet is meant to behave is written down as Gherkin scenarios in
 [tests/acceptance/](tests/acceptance/README.md).

@@ -1,0 +1,15 @@
+---
+# Tag the node joins with; must match a join key's tag in infra/tailscale.tf.
+tailscale_tags:
+  - tag:server
+# Controller environment variable holding the join key (see
+# scripts/with-tailscale-keys.sh). Only read while the node is not yet joined.
+tailscale_auth_key_env: TAILSCALE_AUTH_KEY_SERVER
+tailscale_hostname: "{{ inventory_hostname }}"
+# Subnets this node routes for the tailnet; non-empty turns on IP forwarding.
+tailscale_advertise_routes: []
+# Off on purpose: these hosts pin their own resolver (the PVE playbook owns
+# /etc/resolv.conf) and have no use for MagicDNS names.
+tailscale_accept_dns: false
+tailscale_keyring: /usr/share/keyrings/tailscale-archive-keyring.gpg
+tailscale_repo_url: "https://pkgs.tailscale.com/stable/{{ ansible_facts['distribution'] | lower }}"

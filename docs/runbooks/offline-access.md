@@ -4,6 +4,9 @@ The host reserves its only GPU for guests and the CPU has no integrated
 graphics, so **in normal operation a monitor plugged into the machine shows
 nothing after the boot menu**. That is expected. Use the paths below, in order.
 
+If the internet works, [Tailscale](remote-access.md) is a way in from anywhere
+and needs no cable; this runbook is for when it does not.
+
 ## Facts you need
 
 | What | Value |
