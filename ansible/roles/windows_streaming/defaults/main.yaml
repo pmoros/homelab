@@ -31,6 +31,9 @@ windows_streaming_vdd_version: "25.7.23"
 windows_streaming_vdd_url: >-
   https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/download/{{
   windows_streaming_vdd_version }}/VirtualDisplayDriver-x86.Driver.Only.zip
+# Virtual speaker for stream audio. https://vb-audio.com/Cable/
+windows_streaming_vbcable_url: https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip
+windows_streaming_virtual_sink: CABLE Input (VB-Audio Virtual Cable)
 # nefcon creates the root-enumerated device node the driver attaches to.
 windows_streaming_nefcon_version: "v1.21.1"
 windows_streaming_nefcon_url: >-

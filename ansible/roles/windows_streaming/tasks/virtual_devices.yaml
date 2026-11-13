@@ -1,0 +1,95 @@
+---
+- name: Create the virtual display settings directory
+  ansible.windows.win_file:
+    path: 'C:\VirtualDisplayDriver'
+    state: directory
+
+- name: Configure the virtual display
+  ansible.windows.win_template:
+    src: vdd_settings.xml.j2
+    dest: 'C:\VirtualDisplayDriver\vdd_settings.xml'
+  register: windows_streaming_vdd_settings
+
+- name: Install the virtual display driver
+  ansible.builtin.include_tasks: root_driver.yaml
+  vars:
+    driver:
+      name: vdd
+      url: "{{ windows_streaming_vdd_url }}"
+      folder: VirtualDisplayDriver
+      inf: MttVDD.inf
+      cat: mttvdd.cat
+      hardware_id: 'Root\MttVDD'
+      class_name: Display
+      class_guid: 4d36e968-e325-11ce-bfc1-08002be10318
+
+# The driver reads its settings when the device starts.
+- name: Restart the virtual display to apply new settings
+  ansible.windows.win_powershell:
+    script: |
+      $device = Get-PnpDevice -PresentOnly | Where-Object HardwareID -contains 'Root\MttVDD'
+      $device | Disable-PnpDevice -Confirm:$false
+      $device | Enable-PnpDevice -Confirm:$false
+  when: windows_streaming_vdd_settings is changed and windows_streaming_driver_present.output[0]
+
+# With nothing plugged into the rear jacks or the GPU, Windows has no usable
+# speaker for Sunshine to capture. Sunshine switches to this virtual one for
+# the length of a stream and plays it on the client.
+#
+# The MTT project's own audio driver is not usable here: it is a kernel
+# driver without a Microsoft signature, so Windows refuses to start it.
+- name: Remove the unsigned MTT audio driver if an earlier run installed it
+  ansible.windows.win_powershell:
+    script: |
+      $Ansible.Changed = $false
+      Get-PnpDevice | Where-Object HardwareID -contains 'ROOT\VirtualAudioDriver' | ForEach-Object {
+        pnputil /remove-device $_.InstanceId | Out-Null
+        $Ansible.Changed = $true
+      }
+      Get-WindowsDriver -Online | Where-Object OriginalFileName -like '*virtualaudiodriver.inf' | ForEach-Object {
+        pnputil /delete-driver $_.Driver /uninstall /force | Out-Null
+        $Ansible.Changed = $true
+      }
+
+- name: Check for the virtual audio cable
+  ansible.windows.win_powershell:
+    script: |
+      $Ansible.Changed = $false
+      [bool](Get-PnpDevice -Class MEDIA -PresentOnly | Where-Object FriendlyName -like '*VB-Audio Virtual Cable*')
+  register: windows_streaming_vbcable_present
+
+- name: Install the virtual audio cable
+  when: not windows_streaming_vbcable_present.output[0]
+  block:
+    - name: Download VB-CABLE
+      ansible.windows.win_get_url:
+        url: "{{ windows_streaming_vbcable_url }}"
+        dest: 'C:\Windows\Temp\vbcable.zip'
+
+    - name: Unpack VB-CABLE
+      community.windows.win_unzip:
+        src: 'C:\Windows\Temp\vbcable.zip'
+        dest: 'C:\Windows\Temp\vbcable'
+
+    - name: Trust the VB-Audio publisher certificate
+      ansible.windows.win_powershell:
+        script: |
+          $signer = (Get-AuthenticodeSignature 'C:\Windows\Temp\vbcable\vbaudio_cable64_win10.cat').SignerCertificate
+          $store = Get-Item Cert:\LocalMachine\TrustedPublisher
+          $store.Open('ReadWrite'); $store.Add($signer); $store.Close()
+
+    - name: Run the VB-CABLE installer
+      ansible.windows.win_powershell:
+        script: |
+          Start-Process 'C:\Windows\Temp\vbcable\VBCABLE_Setup_x64.exe' -ArgumentList '-i', '-h' -Wait
+          Start-Sleep 5
+          $device = Get-PnpDevice -Class MEDIA -PresentOnly | Where-Object FriendlyName -like '*VB-Audio Virtual Cable*'
+          if (-not $device -or $device.Status -ne 'OK') { $Ansible.Failed = $true }
+
+    - name: Remove the VB-CABLE download
+      ansible.windows.win_file:
+        path: 'C:\Windows\Temp\{{ item }}'
+        state: absent
+      loop:
+        - vbcable
+        - vbcable.zip

@@ -52,8 +52,8 @@
         "NVIDIA adapter error code: $($gpu.ConfigManagerErrorCode)"
       }
 
-- name: Give the GPU a display to render
-  ansible.builtin.import_tasks: virtual_display.yaml
+- name: Give Windows a display on the GPU and a speaker
+  ansible.builtin.import_tasks: virtual_devices.yaml
 
 - name: Install Sunshine
   ansible.windows.win_package:

@@ -12,3 +12,6 @@ output_name = {{ windows_streaming_display_id }}
 dd_configuration_option = ensure_only_display
 dd_resolution_option = auto
 dd_refresh_rate_option = auto
+# Play Windows audio on the client: Sunshine makes this virtual speaker the
+# default device while a stream is up and captures it.
+virtual_sink = {{ windows_streaming_virtual_sink }}
