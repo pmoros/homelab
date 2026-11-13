@@ -1,0 +1,14 @@
+# Managed by ansible (role windows_streaming) - do not edit.
+sunshine_name = {{ windows_streaming_sunshine_name }}
+# Hardware encoding on the passed-through GTX 1660 SUPER.
+encoder = nvenc
+# Web UI and pairing only from the LAN.
+origin_web_ui_allowed = lan
+# Capture the virtual display (rendered by the NVIDIA card), not the
+# emulated one the Proxmox web console shows. While a client is connected
+# it is the only active display and takes the client's resolution and
+# refresh rate; the previous layout comes back when the stream ends.
+output_name = {{ windows_streaming_display_id }}
+dd_configuration_option = ensure_only_display
+dd_resolution_option = auto
+dd_refresh_rate_option = auto
