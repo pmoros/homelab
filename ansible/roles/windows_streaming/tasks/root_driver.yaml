@@ -1,0 +1,64 @@
+---
+# Installs a root-enumerated virtual device driver from a release zip.
+# Expects `driver`: name, url, folder, inf, cat, hardware_id, class_name, class_guid.
+- name: "Check for the device ({{ driver.name }})"
+  ansible.windows.win_powershell:
+    script: |
+      $Ansible.Changed = $false
+      [bool](Get-PnpDevice -PresentOnly | Where-Object HardwareID -contains '{{ driver.hardware_id }}')
+  register: windows_streaming_driver_present
+
+- name: "Install the driver ({{ driver.name }})"
+  when: not windows_streaming_driver_present.output[0]
+  block:
+    - name: "Download the driver and nefcon ({{ driver.name }})"
+      ansible.windows.win_get_url:
+        url: "{{ item.url }}"
+        dest: 'C:\Windows\Temp\{{ item.name }}.zip'
+      loop:
+        - name: "{{ driver.name }}"
+          url: "{{ driver.url }}"
+        - name: nefcon
+          url: "{{ windows_streaming_nefcon_url }}"
+
+    - name: "Unpack them ({{ driver.name }})"
+      community.windows.win_unzip:
+        src: 'C:\Windows\Temp\{{ item }}.zip'
+        dest: 'C:\Windows\Temp\{{ item }}'
+      loop:
+        - "{{ driver.name }}"
+        - nefcon
+
+    # A silent driver install needs its publisher trusted first; otherwise
+    # Windows waits on a confirmation dialog nobody can see.
+    - name: "Trust the publisher certificate ({{ driver.name }})"
+      ansible.windows.win_powershell:
+        script: |
+          $cat = 'C:\Windows\Temp\{{ driver.name }}\{{ driver.folder }}\{{ driver.cat }}'
+          $signer = (Get-AuthenticodeSignature $cat).SignerCertificate
+          $store = Get-Item Cert:\LocalMachine\TrustedPublisher
+          $store.Open('ReadWrite'); $store.Add($signer); $store.Close()
+
+    # Success is judged by the device, not by nefcon's exit status: adding a
+    # display resets the session's output streams mid-command.
+    - name: "Create the device node and install the driver ({{ driver.name }})"
+      ansible.windows.win_powershell:
+        script: |
+          $nefcon = 'C:\Windows\Temp\nefcon\x64\nefconc.exe'
+          $inf = 'C:\Windows\Temp\{{ driver.name }}\{{ driver.folder }}\{{ driver.inf }}'
+          & $nefcon --create-device-node --hardware-id '{{ driver.hardware_id }}' `
+            --class-name {{ driver.class_name }} --class-guid '{{ driver.class_guid }}' --no-duplicates | Out-Null
+          & $nefcon --install-driver --inf-path $inf | Out-Null
+          Start-Sleep 5
+          $device = Get-PnpDevice -PresentOnly | Where-Object HardwareID -contains '{{ driver.hardware_id }}'
+          if (-not $device -or $device.Status -ne 'OK') { $Ansible.Failed = $true }
+
+    - name: "Remove the downloads ({{ driver.name }})"
+      ansible.windows.win_file:
+        path: 'C:\Windows\Temp\{{ item }}'
+        state: absent
+      loop:
+        - "{{ driver.name }}"
+        - "{{ driver.name }}.zip"
+        - nefcon
+        - nefcon.zip

@@ -24,6 +24,7 @@ nothing until the stream ends.
 |---|---|
 | NVIDIA driver (floor 465.89; older ones fail with code 43 in a VM) | role `windows_streaming` |
 | Virtual display (VirtualDrivers/Virtual-Display-Driver) and its modes | role, `vdd_settings.xml.j2` |
+| Virtual speaker for stream audio (VB-CABLE) | role |
 | Sunshine install, `sunshine.conf`, web UI credentials, service | role |
 | Static address `192.168.128.72`, network profile Private | role |
 | Web UI password | `SUNSHINE_PASSWORD` in `secrets/prod.sops.yaml` (user `pmoros`) |
