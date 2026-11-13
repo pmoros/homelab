@@ -26,7 +26,7 @@ bootstrap** (already done; kept for disaster recovery).
 ## One-time PVE bootstrap
 
 Preconditions: PVE reachable at `https://192.168.128.16:8006/`, root
-credentials in 1Password, `op` CLI connected (`op signin` or the desktop-app
+credentials in 1Password (item "proxmox root", tag homelab), `op` CLI connected (`op signin` or the desktop-app
 CLI integration).
 
 ```sh
@@ -63,6 +63,18 @@ changing encryption config with a `fallback` block). Update both 1Password items
 
 If a **guest SSH key** leaks: remove its pubkey from `terraform.tfvars` and
 the baseline defaults, re-apply + re-converge.
+
+## Host network facts (discovered during first bootstrap, 2026-11-12)
+
+- Node name is `trinity`; LAN is `192.168.128.0/24`, gateway/DNS `192.168.128.1`.
+- The host shipped with leftovers from a previous network (gateway + nameserver
+  `192.168.0.1`) which silently broke its internet access. Fixed in
+  `/etc/network/interfaces` (backup: `interfaces.bak-gateway`) and
+  `/etc/resolv.conf`. If PVE image downloads ever fail with name-resolution
+  errors, check these two files first.
+- Disk-from-image imports happen over SSH (bpg provider requirement):
+  `PROXMOX_VE_SSH_USERNAME/AGENT` are set in `mise.toml`, and the `homelab`
+  key must be loaded (`ssh-add ~/.ssh/homelab`; verified by doctor).
 
 ## TLS note
 

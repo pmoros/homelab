@@ -24,6 +24,7 @@ AGE_KEY_FILE="${SOPS_AGE_KEY_FILE:-$HOME/.config/sops/age/keys.txt}"
 check "age key present at $AGE_KEY_FILE" test -s "$AGE_KEY_FILE"
 check "secrets decrypt (sops + age key work)" sops --decrypt secrets/prod.sops.yaml
 check "proxmox API reachable" curl -skf --connect-timeout 5 "${PROXMOX_VE_ENDPOINT:-https://192.168.128.16:8006/}"
+check "ssh-agent has a key (provider disk imports need ~/.ssh/homelab loaded)" sh -c 'ssh-add -l | grep -q .'
 check "pre-commit hooks installed in .git" test -f .git/hooks/pre-commit
 
 if [[ "$FAIL" -ne 0 ]]; then
