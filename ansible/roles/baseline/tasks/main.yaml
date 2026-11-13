@@ -1,0 +1,70 @@
+---
+- name: Install baseline packages
+  ansible.builtin.apt:
+    name: "{{ baseline_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Install qemu-guest-agent on VMs
+  ansible.builtin.apt:
+    name: qemu-guest-agent
+    state: present
+  when: ansible_virtualization_type == "kvm" and ansible_virtualization_role == "guest"
+  notify: Enable qemu-guest-agent
+
+- name: Create admin user
+  ansible.builtin.user:
+    name: "{{ baseline_admin_user }}"
+    shell: /bin/bash
+    groups: sudo
+    append: true
+
+- name: Authorize admin SSH keys
+  ansible.posix.authorized_key:
+    user: "{{ baseline_admin_user }}"
+    key: "{{ baseline_admin_ssh_public_keys | join('\n') }}"
+    exclusive: false
+
+- name: Allow passwordless sudo for admin user
+  ansible.builtin.copy:
+    dest: "/etc/sudoers.d/{{ baseline_admin_user }}"
+    content: "{{ baseline_admin_user }} ALL=(ALL) NOPASSWD:ALL\n"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: visudo -cf %s
+
+- name: Harden sshd
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/50-baseline.conf
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin prohibit-password
+      X11Forwarding no
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart sshd
+
+- name: Enable unattended security upgrades
+  ansible.builtin.apt:
+    name:
+      - unattended-upgrades
+      - apt-listchanges
+    state: present
+
+- name: Turn on periodic unattended upgrades
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Set timezone
+  community.general.timezone:
+    name: "{{ baseline_timezone }}"

@@ -1,0 +1,81 @@
+# Single entrypoint for this repo: tools, environment, and tasks.
+# New machine: `mise install`, place the age key (see docs/bootstrap.md), done.
+
+[tools]
+opentofu = "1.13"
+sops = "3.13"
+age = "1.3"
+tflint = "0.66"
+gitleaks = "8"
+pre-commit = "4"
+shellcheck = "0.11"
+1password = "2"
+uv = "latest"
+"pipx:ansible-core" = "2.22"
+"pipx:ansible-lint" = "26"
+"pipx:yamllint" = "1.38"
+
+[env]
+# Non-secret config lives here (12-factor: config in the environment).
+# Secrets are injected per-task from secrets/prod.sops.yaml via `sops exec-env`.
+PROXMOX_VE_ENDPOINT = "https://192.168.128.16:8006/"
+# Same age key path on every OS (macOS sops would otherwise look in ~/Library)
+SOPS_AGE_KEY_FILE = "{{env.HOME}}/.config/sops/age/keys.txt"
+# Self-signed PVE certificate; see docs/bootstrap.md for the TLS note.
+PROXMOX_VE_INSECURE = "true"
+ANSIBLE_CONFIG = "{{config_root}}/ansible/ansible.cfg"
+
+[tasks.setup]
+description = "One-time machine setup: ansible collections + git hooks"
+run = [
+  "ansible-galaxy collection install -r ansible/requirements.yaml",
+  "pre-commit install",
+]
+
+[tasks.doctor]
+description = "Verify this machine is ready (tools, age key, secrets decrypt)"
+run = "scripts/doctor.sh"
+
+[tasks.init]
+description = "Initialize OpenTofu (providers, modules)"
+run = "scripts/with-secrets.sh tofu -chdir=infra init"
+
+[tasks.fmt]
+description = "Format OpenTofu code"
+run = "tofu -chdir=infra fmt -recursive"
+
+[tasks.lint]
+description = "Run all static checks (pre-commit hooks) over the whole repo"
+run = "pre-commit run --all-files"
+
+[tasks.test]
+description = "Validate + unit-test infra code and lint ansible"
+run = [
+  "scripts/with-secrets.sh tofu -chdir=infra validate",
+  "scripts/with-secrets.sh tofu -chdir=infra test",
+  "ansible-lint ansible",
+]
+
+[tasks.plan]
+description = "Preview infrastructure changes against the Proxmox host"
+run = "scripts/with-secrets.sh tofu -chdir=infra plan"
+
+[tasks.apply]
+description = "Apply infra changes; pulls first and commits encrypted state after (single-operator locking discipline)"
+run = "scripts/apply.sh"
+
+[tasks.inventory]
+description = "Regenerate ansible guest inventory from tofu outputs"
+run = "scripts/with-secrets.sh scripts/gen-inventory.sh"
+
+[tasks.ansible-pve]
+description = "Converge the Proxmox host itself"
+run = "ansible-playbook ansible/playbooks/pve-host.yaml"
+
+[tasks.ansible-guests]
+description = "Converge all guests (baseline role)"
+run = "ansible-playbook ansible/playbooks/guests.yaml"
+
+[tasks.ci]
+description = "Everything CI runs (no Proxmox access needed)"
+run = ["mise run lint", "mise run test"]

@@ -1,0 +1,33 @@
+---
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # gitleaks scans full history
+
+      # Same toolchain as every dev machine: pinned in mise.toml.
+      - uses: jdx/mise-action@v2
+
+      - name: Scan full git history for secrets
+        run: gitleaks git --no-banner --redact
+
+      - name: Install ansible collections
+        run: ansible-galaxy collection install -r ansible/requirements.yaml
+
+      - name: Init OpenTofu (providers only; no age key in CI — offline mode)
+        run: mise run init
+
+      - name: Lint + test
+        run: mise run ci

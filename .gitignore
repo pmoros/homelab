@@ -1,0 +1,23 @@
+# --- Secrets: belt-and-suspenders (pre-commit hooks are the real guard) ---
+# age private keys must never live in the repo
+*.agekey
+keys.txt
+# plaintext env/secrets
+.env
+.env.*
+*.dec.yaml
+*.dec.json
+
+# --- OpenTofu ---
+# State IS committed (encrypted, enforced by tofu + pre-commit check).
+# Backups and crash logs are not.
+infra/.terraform/
+*.tfstate.backup
+crash.log
+*.tfplan
+
+# --- Ansible ---
+*.retry
+
+# --- OS/editor noise ---
+.DS_Store

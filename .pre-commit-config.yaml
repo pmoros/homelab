@@ -1,0 +1,59 @@
+---
+# All hooks use the mise-provided toolchain (language: system) so pre-commit
+# and CI run exactly the same binaries. Run via `mise run lint`.
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: end-of-file-fixer
+        exclude: ^infra/terraform\.tfstate$
+      - id: trailing-whitespace
+      - id: check-merge-conflict
+      - id: check-added-large-files
+
+  - repo: local
+    hooks:
+      - id: gitleaks
+        name: gitleaks (no plaintext secrets, ever)
+        # staged scan here (fast); CI scans the full git history
+        entry: gitleaks git --pre-commit --staged --no-banner --redact
+        language: system
+        pass_filenames: false
+
+      - id: sops-encrypted
+        name: secrets/ files are sops-encrypted
+        entry: scripts/check-sops-encrypted.sh
+        language: system
+        files: ^secrets/.*\.ya?ml$
+
+      - id: state-encrypted
+        name: committed tfstate is encrypted
+        entry: scripts/check-state-encrypted.sh
+        language: system
+        files: \.tfstate$
+
+      - id: tofu-fmt
+        name: tofu fmt
+        entry: tofu -chdir=infra fmt -check -recursive
+        language: system
+        pass_filenames: false
+        files: \.(tf|tfvars)$
+
+      - id: tflint
+        name: tflint
+        entry: bash -c 'cd infra && tflint --recursive'
+        language: system
+        pass_filenames: false
+        files: \.(tf|tfvars)$
+
+      - id: shellcheck
+        name: shellcheck
+        entry: shellcheck
+        language: system
+        files: \.sh$
+
+      - id: yamllint
+        name: yamllint
+        entry: yamllint -c .yamllint.yaml
+        language: system
+        files: \.ya?ml$

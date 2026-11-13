@@ -1,0 +1,11 @@
+---
+# Static entry for the Proxmox host itself (not managed by tofu).
+pve:
+  hosts:
+    pve-host:
+      ansible_host: 192.168.128.16
+      ansible_user: root
+
+all:
+  vars:
+    ansible_ssh_private_key_file: ~/.ssh/homelab

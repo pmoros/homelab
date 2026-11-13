@@ -1,0 +1,10 @@
+---
+baseline_admin_user: pmoros
+baseline_admin_ssh_public_keys:
+  - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHJOwZNVX6DCGPg7opzuAbW1GUPu2g37IOruzgLJRZuo pmoros homelab"
+baseline_timezone: America/Bogota
+baseline_packages:
+  - sudo
+  - vim
+  - curl
+  - htop

@@ -1,0 +1,8 @@
+---
+# SOPS configuration: everything under secrets/ is encrypted to the homelab
+# age key. The PUBLIC key below only encrypts — safe to commit.
+# The private key lives in 1Password ("homelab age key") and on each machine
+# at ~/.config/sops/age/keys.txt. See docs/bootstrap.md.
+creation_rules:
+  - path_regex: secrets/.*\.ya?ml$
+    age: age1k77wjsxajecqa5r7wa38pnlygzk7504gpt07lted8zvwm2gk3fwqj7duge

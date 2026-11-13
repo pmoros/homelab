@@ -1,0 +1,6 @@
+---
+- name: Baseline all guests
+  hosts: guests
+  become: true
+  roles:
+    - baseline

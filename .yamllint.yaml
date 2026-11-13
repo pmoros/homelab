@@ -1,0 +1,15 @@
+---
+extends: default
+
+# secrets/ files are machine-written by sops (long ENC[] lines, no doc start)
+ignore: |
+  .terraform/
+  secrets/
+
+rules:
+  line-length:
+    max: 120
+  truthy:
+    check-keys: false # `on:` in GitHub workflows
+  comments:
+    min-spaces-from-content: 1
