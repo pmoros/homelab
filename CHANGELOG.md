@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.4](https://github.com/pmoros/homelab/compare/v0.1.3...v0.1.4) (2026-11-13)
+
+
+### Features
+
+* tailscale remote access to trinity and ubuntu-gpu ([#8](https://github.com/pmoros/homelab/issues/8)) ([6217f69](https://github.com/pmoros/homelab/commit/6217f692c0c7c98af5ef0518747a58313e025279))
+
 ## [0.1.3](https://github.com/pmoros/homelab/compare/v0.1.2...v0.1.3) (2026-11-13)
 
 
