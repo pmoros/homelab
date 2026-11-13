@@ -59,6 +59,14 @@ role and keeps the token).
    the API token may neither set nor replace unmapped devices.
 3. `mise run plan` must show an in-place update, never a replacement.
 
+## Tailscale OAuth client
+
+One-time, by hand (ADR-005): OpenTofu manages the tailnet through an OAuth
+client (admin console: Settings → Trust credentials). Create it with Write
+access to Policy File, DNS and Auth Keys and add its
+`TAILSCALE_OAUTH_CLIENT_ID` / `TAILSCALE_OAUTH_CLIENT_SECRET` to
+`secrets/prod.sops.yaml`. Details: [remote-access runbook](runbooks/remote-access.md#tailscale-oauth-client).
+
 ## Key rotation runbook
 
 If the **age key** leaks (or on schedule):

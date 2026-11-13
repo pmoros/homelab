@@ -26,3 +26,9 @@
         timeout: 60
   roles:
     - nvidia_gpu
+
+- name: Tailnet members
+  hosts: tailnet
+  become: true
+  roles:
+    - tailscale

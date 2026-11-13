@@ -12,6 +12,12 @@
       - /etc/apt/sources.list.d/ceph.sources
   roles:
     - pve_passthrough
+    - role: tailscale
+      vars:
+        tailscale_hostname: trinity
+        tailscale_tags: [tag:subnet-router]
+        tailscale_auth_key_env: TAILSCALE_AUTH_KEY_ROUTER
+        tailscale_advertise_routes: [192.168.128.0/24]
   tasks:
     # The host shipped with gateway/DNS from a previous network (192.168.0.1),
     # which silently broke outbound traffic. Keep both pinned to this LAN.

@@ -92,12 +92,12 @@ description = "Regenerate ansible guest inventory from tofu outputs"
 run = "scripts/with-secrets.sh scripts/gen-inventory.sh"
 
 [tasks.ansible-pve]
-description = "Converge the Proxmox host itself"
-run = "ansible-playbook ansible/playbooks/pve-host.yaml"
+description = "Converge the Proxmox host itself (GPU passthrough config, tailnet subnet router)"
+run = "scripts/with-secrets.sh scripts/with-tailscale-keys.sh ansible-playbook ansible/playbooks/pve-host.yaml"
 
 [tasks.ansible-guests]
-description = "Converge all guests (baseline role)"
-run = "ansible-playbook ansible/playbooks/guests.yaml"
+description = "Converge all guests (baseline, docker, GPU driver, tailnet membership)"
+run = "scripts/with-secrets.sh scripts/with-tailscale-keys.sh ansible-playbook ansible/playbooks/guests.yaml"
 
 [tasks.ansible-windows]
 description = "Converge the Windows VMs as Sunshine stream hosts (they must be running; narrow with -- --limit <name>)"

@@ -17,6 +17,8 @@ mock_provider "proxmox" {
   }
 }
 
+mock_provider "tailscale" {}
+
 variables {
   state_passphrase      = "test-passphrase-at-least-16-chars"
   admin_ssh_public_keys = ["ssh-ed25519 AAAATESTKEY test@test"]
@@ -188,4 +190,51 @@ run "rejects_invalid_guest_cidr" {
   }
 
   expect_failures = [var.ubuntu_gpu_ipv4_cidr]
+}
+
+run "tailnet_policy" {
+  command = plan
+
+  assert {
+    condition = (
+      jsondecode(tailscale_acl.this.acl).tagOwners["tag:server"] == ["autogroup:admin", "tag:homelab-tofu"] &&
+      jsondecode(tailscale_acl.this.acl).tagOwners["tag:subnet-router"] == ["autogroup:admin", "tag:homelab-tofu"] &&
+      jsondecode(tailscale_acl.this.acl).tagOwners["tag:homelab-tofu"] == ["autogroup:admin"]
+    )
+    error_message = "Only tailnet admins and the OpenTofu OAuth client's own tag may own the server and subnet-router tags"
+  }
+
+  assert {
+    condition = alltrue([
+      for rule in jsondecode(tailscale_acl.this.acl).acls : !anytrue([for s in rule.src : startswith(s, "tag:")])
+    ])
+    error_message = "No access rule may use a tag as its source: tagged nodes must not initiate connections"
+  }
+
+  assert {
+    condition = (
+      jsondecode(tailscale_acl.this.acl).autoApprovers.routes[var.lan_cidr] == ["tag:subnet-router"] &&
+      length(jsondecode(tailscale_acl.this.acl).autoApprovers.routes) == 1
+    )
+    error_message = "Only the subnet router may advertise the LAN, and nothing else is auto-approved"
+  }
+
+  assert {
+    condition     = !contains(keys(jsondecode(tailscale_acl.this.acl)), "ssh")
+    error_message = "Tailscale SSH stays off; hosts keep the ~/.ssh/homelab key flow"
+  }
+
+  assert {
+    condition     = tailscale_dns_preferences.this.magic_dns
+    error_message = "MagicDNS must be on so hosts are reachable by name"
+  }
+
+  assert {
+    condition = (
+      tailscale_tailnet_key.router.tags == toset(["tag:subnet-router"]) &&
+      tailscale_tailnet_key.server.tags == toset(["tag:server"]) &&
+      tailscale_tailnet_key.router.preauthorized && tailscale_tailnet_key.server.preauthorized
+    )
+    error_message = "Join keys must be pre-authorised and carry exactly one role tag each"
+  }
 }

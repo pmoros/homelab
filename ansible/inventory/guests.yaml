@@ -13,3 +13,6 @@ guests:
 gpu:
   hosts:
     ubuntu-gpu:
+tailnet:
+  hosts:
+    ubuntu-gpu:

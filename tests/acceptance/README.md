@@ -10,6 +10,7 @@ to pass.
 | [gpu_passthrough](features/gpu_passthrough.feature) | GPU inside Windows11 or ubuntu-gpu, one at a time |
 | [parallel_workloads](features/parallel_workloads.feature) | Test VMs running beside the active GPU VM |
 | [offline_access](features/offline_access.feature) | No-internet operation and physical break-glass access |
+| [remote_access](features/remote_access.feature) | Reaching trinity and ubuntu-gpu from the Mac and phone over Tailscale |
 
 ## Running
 
