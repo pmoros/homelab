@@ -26,7 +26,9 @@ check "secrets decrypt (sops + age key work)" sops --decrypt secrets/prod.sops.y
 check "proxmox API reachable" curl -skf --connect-timeout 5 "${PROXMOX_VE_ENDPOINT:-https://192.168.128.16:8006/}"
 check "ssh-agent has a key (provider disk imports need ~/.ssh/homelab loaded)" sh -c 'ssh-add -l | grep -q .'
 check "tailscale OAuth client in secrets (docs/runbooks/remote-access.md)" sh -c 'sops decrypt --extract "[\"TAILSCALE_OAUTH_CLIENT_ID\"]" secrets/prod.sops.yaml'
-check "pre-commit hooks installed in .git" test -f .git/hooks/pre-commit
+# .git is a file inside a worktree; ask git where hooks really live
+hooks_installed() { test -f "$(git rev-parse --git-path hooks/pre-commit)"; }
+check "pre-commit hooks installed" hooks_installed
 
 if [[ "$FAIL" -ne 0 ]]; then
   echo

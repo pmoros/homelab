@@ -80,6 +80,16 @@ the page **Trust credentials**; OAuth is one credential type there).
    `TAILSCALE_OAUTH_CLIENT_ID` and `TAILSCALE_OAUTH_CLIENT_SECRET`, and keep a
    copy in 1Password (vault Personal, tag `homelab`, item "homelab tailscale oauth").
 
+## LAN hosts reached through the route
+
+Hosts reached by LAN address need that address to stay put, so give them a
+DHCP reservation in the router (`192.168.128.1`, by MAC address). This is a
+router setting, not part of this repo.
+
+| Host | Address | Used for |
+|---|---|---|
+| Caseware laptop (`CO-C4WYJJNX6K`) | `192.168.128.5` | SSH from the phone (herdr). The laptop's `.local` name does not resolve over Tailscale: use the address. |
+
 ## Operating it
 
 - **Add a device (phone, laptop):** install the app and sign in. The policy lets
@@ -106,4 +116,4 @@ Record each rehearsal of "the phone reaches the lab from outside the house"
 
 | Date | Result |
 |---|---|
-|  |  |
+| 2026-11-13 | Pass: phone on mobile data, Tailscale on, SSH to the Caseware laptop at `192.168.128.5` through trinity's subnet route |

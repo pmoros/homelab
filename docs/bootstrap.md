@@ -78,10 +78,19 @@ sops updatekeys secrets/prod.sops.yaml          # re-encrypt to new key
 ```
 
 Then rotate the **underlying secret values** too (old ciphertexts remain in
-git history, decryptable by the old key): re-run `scripts/bootstrap-pve.sh`
-with `--rotate-token`, and change the state passphrase via
-`tofu -chdir=infra state push` after re-encrypting (see OpenTofu docs on
-changing encryption config with a `fallback` block). Update both 1Password items.
+git history, decryptable by the old key). Each has its own command; run them
+from a checkout with a clean `secrets/` and state:
+
+| Secret | How |
+|---|---|
+| OpenTofu state passphrase | `scripts/rotate-state-passphrase.sh` (new passphrase into 1Password, state re-encrypted, then sops). Commit `secrets/prod.sops.yaml` and `infra/terraform.tfstate` together. |
+| Proxmox API token | `scripts/bootstrap-pve.sh --rotate-token` (updates sops) |
+| Tailnet join keys | `mise run apply` with `-replace=tailscale_tailnet_key.router -replace=tailscale_tailnet_key.server`. Older states in git history hold the old keys; replacing them revokes those. Joined hosts are unaffected. |
+| Sunshine web UI password | `sops set --value-stdin secrets/prod.sops.yaml '["SUNSHINE_PASSWORD"]'` with a new value on stdin, then `mise run ansible-windows` (the VMs must be running) |
+| Tailscale OAuth client | create a new credential in the admin console, replace both values in sops, delete the old credential |
+
+The old state passphrase keeps decrypting older states in git history, so
+anything sensitive those hold must be replaced too (the join keys above).
 
 If a **guest SSH key** leaks: remove its pubkey from `terraform.tfvars` and
 the baseline defaults, re-apply + re-converge.
