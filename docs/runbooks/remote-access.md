@@ -82,13 +82,18 @@ the page **Trust credentials**; OAuth is one credential type there).
 
 ## LAN hosts reached through the route
 
-Hosts reached by LAN address need that address to stay put, so give them a
-DHCP reservation in the router (`192.168.128.1`, by MAC address). This is a
-router setting, not part of this repo.
+Hosts reached by LAN address need that address to stay put. Where the router
+cannot reserve it (no admin access), the host pins its own address instead.
 
-| Host | Address | Used for |
-|---|---|---|
-| Caseware laptop (`CO-C4WYJJNX6K`) | `192.168.128.5` | SSH from the phone (herdr). The laptop's `.local` name does not resolve over Tailscale: use the address. |
+| Host | Address | How it is pinned | Used for |
+|---|---|---|---|
+| Caseware laptop (`CO-C4WYJJNX6K`) | `192.168.128.5` | on the laptop: Wi-Fi → Details → TCP/IP → "Using DHCP with manual address" (2026-11-13) | SSH from the phone (herdr). The laptop's `.local` name does not resolve over Tailscale: use the address. |
+
+The router does not know about a self-pinned address, so it could lease it to
+another device after the host has been off for a long time. If the phone
+connection stops working, check who answers at the address
+(`arp -a | grep 192.168.128.5`) before suspecting Tailscale. If the laptop's
+Private Wi-Fi address is rotating, set it to Fixed.
 
 ## Operating it
 
