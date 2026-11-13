@@ -1,0 +1,8 @@
+# Managed by ansible (role pve_passthrough) — do not edit.
+options vfio-pci ids={{ pve_passthrough_vfio_ids | join(',') }}
+{% for module in pve_passthrough_blacklisted_modules %}
+blacklist {{ module }}
+{% endfor %}
+{% for module in pve_passthrough_softdep_modules + pve_passthrough_blacklisted_modules %}
+softdep {{ module }} pre: vfio-pci
+{% endfor %}

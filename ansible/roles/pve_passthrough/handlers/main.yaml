@@ -1,0 +1,14 @@
+---
+- name: Rebuild initramfs
+  ansible.builtin.command: update-initramfs -u -k all
+  changed_when: true
+  notify: Announce reboot
+
+- name: Update grub
+  ansible.builtin.command: update-grub
+  changed_when: true
+  notify: Announce reboot
+
+- name: Announce reboot
+  ansible.builtin.debug:
+    msg: "Passthrough boot config changed — reboot the host for it to take effect."

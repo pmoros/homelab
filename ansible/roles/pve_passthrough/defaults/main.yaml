@@ -1,0 +1,34 @@
+---
+# PCI vendor:device IDs handed to vfio-pci at boot — every function of the
+# GTX 1660 SUPER at 0000:08:00 (VGA, HDMI audio, USB-C xHCI, UCSI).
+pve_passthrough_vfio_ids:
+  - "10de:21c4"
+  - "10de:1aeb"
+  - "10de:1aec"
+  - "10de:1aed"
+# Host drivers that would otherwise claim those functions before vfio-pci.
+pve_passthrough_blacklisted_modules:
+  - nouveau
+  - nvidiafb
+  - nova_core
+  - i2c_nvidia_gpu
+pve_passthrough_softdep_modules:
+  - snd_hda_intel
+  - xhci_pci
+# pcie_acs_override: the Samsung NVMe that Windows11 boots from hangs off the
+# B550 chipset and really shares an IOMMU group with the host NIC, chipset
+# USB, SATA and Wi-Fi. Without the override Proxmox hands that whole group to
+# the VM and the host drops off the network. The override makes the kernel
+# treat them as isolated — a deliberate trade of isolation for convenience
+# (docs/adr/004-single-gpu-passthrough.md). Not needed if the NVMe moves to
+# the CPU-attached M.2 slot.
+pve_passthrough_cmdline: "quiet iommu=pt pcie_acs_override=downstream,multifunction"
+# PCI addresses (slot, or slot.function) handed to guests. Each must be alone
+# in its IOMMU group apart from its own functions; the role refuses to
+# converge otherwise.
+pve_passthrough_isolated_devices:
+  - "0000:05:00"
+  - "0000:08:00"
+  - "0000:0a:00.4"
+pve_passthrough_grub_timeout: 5
+pve_passthrough_rescue_title: "Proxmox VE (rescue console, no passthrough)"
