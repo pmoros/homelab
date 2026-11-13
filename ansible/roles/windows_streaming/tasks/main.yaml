@@ -1,8 +1,12 @@
 ---
-- name: Fail early without a Sunshine password
+- name: Fail early without a Sunshine password or a static address
   ansible.builtin.assert:
-    that: windows_streaming_sunshine_password | length >= 12
-    fail_msg: "SUNSHINE_PASSWORD is not set — run through `mise run ansible-windows`."
+    that:
+      - windows_streaming_sunshine_password | length >= 12
+      - windows_streaming_address is defined
+    fail_msg: >-
+      SUNSHINE_PASSWORD must be set (run through `mise run ansible-windows`) and
+      windows_streaming_address must be set for the host in the inventory.
 
 # Windows only opens SSH and Sunshine's ports on Private networks.
 - name: Mark the LAN as a private network
@@ -12,6 +16,7 @@
       if ($public) { $public | Set-NetConnectionProfile -NetworkCategory Private } else { $Ansible.Changed = $false }
 
 - name: Read the installed NVIDIA driver version
+  when: windows_streaming_gpu
   ansible.windows.win_powershell:
     script: |
       $Ansible.Changed = $false
@@ -21,7 +26,9 @@
   register: windows_streaming_nvidia_installed
 
 - name: Update the NVIDIA driver
-  when: windows_streaming_nvidia_installed.output[0] is version(windows_streaming_nvidia_min_version, '<')
+  when:
+    - windows_streaming_gpu
+    - windows_streaming_nvidia_installed.output[0] is version(windows_streaming_nvidia_min_version, '<')
   block:
     - name: Download the NVIDIA driver
       ansible.windows.win_get_url:
@@ -43,6 +50,7 @@
         state: absent
 
 - name: Check the GPU is working inside Windows
+  when: windows_streaming_gpu
   ansible.windows.win_powershell:
     script: |
       $Ansible.Changed = $false
@@ -52,8 +60,12 @@
         "NVIDIA adapter error code: $($gpu.ConfigManagerErrorCode)"
       }
 
-- name: Give Windows a display on the GPU and a speaker
-  ansible.builtin.import_tasks: virtual_devices.yaml
+- name: Give the GPU a display to render
+  ansible.builtin.import_tasks: virtual_display.yaml
+  when: windows_streaming_gpu
+
+- name: Give Windows a speaker for stream audio
+  ansible.builtin.import_tasks: virtual_audio.yaml
 
 - name: Install Sunshine
   ansible.windows.win_package:

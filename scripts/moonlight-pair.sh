@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Pair Moonlight on this machine with Sunshine on the Windows11 VM without
+# Pair Moonlight on this machine with Sunshine on a Windows VM without
 # clicking through either UI: Moonlight asks to pair with a PIN we choose, and
 # the pending request is answered with that PIN through Sunshine's web API.
-# Run via `mise run moonlight-pair` (injects SUNSHINE_PASSWORD).
+# Run via `mise run moonlight-pair [-- <host address>]` (injects
+# SUNSHINE_PASSWORD); the default host is Windows11.
 set -euo pipefail
 
-HOST="${WINDOWS_STREAM_HOST:-192.168.128.72}"
+HOST="${1:-192.168.128.72}"
 SUNSHINE_USERNAME="${SUNSHINE_USERNAME:-pmoros}"
 MOONLIGHT="${MOONLIGHT_BIN:-/Applications/Moonlight.app/Contents/MacOS/Moonlight}"
 : "${SUNSHINE_PASSWORD:?SUNSHINE_PASSWORD is not set — run through mise run moonlight-pair}"
@@ -40,9 +41,9 @@ done
 
 if [[ "$accepted" -ne 1 ]]; then
   kill "$moonlight_pid" 2>/dev/null || true
-  echo "moonlight-pair: Sunshine at $HOST did not accept the PIN (is Windows11 running?)" >&2
+  echo "moonlight-pair: Sunshine at $HOST did not accept the PIN (is the VM running?)" >&2
   exit 1
 fi
 
 wait "$moonlight_pid"
-echo "moonlight-pair: paired with $HOST. Start a session with: mise run windows-desktop"
+echo "moonlight-pair: paired with $HOST."

@@ -1,0 +1,54 @@
+---
+- name: Create the virtual display settings directory
+  ansible.windows.win_file:
+    path: 'C:\VirtualDisplayDriver'
+    state: directory
+
+- name: Configure the virtual display
+  ansible.windows.win_template:
+    src: vdd_settings.xml.j2
+    dest: 'C:\VirtualDisplayDriver\vdd_settings.xml'
+  register: windows_streaming_vdd_settings
+
+- name: Install the virtual display driver
+  ansible.builtin.include_tasks: root_driver.yaml
+  vars:
+    driver:
+      name: vdd
+      url: "{{ windows_streaming_vdd_url }}"
+      folder: VirtualDisplayDriver
+      inf: MttVDD.inf
+      cat: mttvdd.cat
+      hardware_id: 'Root\MttVDD'
+      class_name: Display
+      class_guid: 4d36e968-e325-11ce-bfc1-08002be10318
+
+# The driver reads its settings when the device starts.
+- name: Restart the virtual display to apply new settings
+  ansible.windows.win_powershell:
+    script: |
+      $device = Get-PnpDevice -PresentOnly | Where-Object HardwareID -contains 'Root\MttVDD'
+      $device | Disable-PnpDevice -Confirm:$false
+      $device | Enable-PnpDevice -Confirm:$false
+  when: windows_streaming_vdd_settings is changed and windows_streaming_driver_present.output[0]
+
+# With the emulated adapter enabled Windows has two screens side by side and
+# puts the login screen on the emulated one, which the stream does not show.
+# Disabled, the Proxmox web console still shows firmware and early boot, then
+# goes blank once Windows loads. To get it back for troubleshooting see
+# docs/runbooks/windows-streaming.md.
+- name: Disable the emulated display adapter
+  ansible.windows.win_powershell:
+    script: |
+      $adapter = Get-PnpDevice -Class Display | Where-Object FriendlyName -eq 'Microsoft Basic Display Adapter'
+      if ($adapter -and $adapter.Status -eq 'OK') { $adapter | Disable-PnpDevice -Confirm:$false }
+      else { $Ansible.Changed = $false }
+  when: windows_streaming_hide_emulated_display
+
+- name: Enable the emulated display adapter
+  ansible.windows.win_powershell:
+    script: |
+      $adapter = Get-PnpDevice -Class Display | Where-Object FriendlyName -eq 'Microsoft Basic Display Adapter'
+      if ($adapter -and $adapter.Status -ne 'OK') { $adapter | Enable-PnpDevice -Confirm:$false }
+      else { $Ansible.Changed = $false }
+  when: not windows_streaming_hide_emulated_display

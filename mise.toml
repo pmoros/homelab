@@ -100,16 +100,20 @@ description = "Converge all guests (baseline role)"
 run = "ansible-playbook ansible/playbooks/guests.yaml"
 
 [tasks.ansible-windows]
-description = "Converge the Windows 11 VM as a Sunshine game-stream host (VM must be running)"
+description = "Converge the Windows VMs as Sunshine stream hosts (they must be running; narrow with -- --limit <name>)"
 run = "scripts/with-secrets.sh ansible-playbook ansible/playbooks/windows.yaml"
 
 [tasks.moonlight-pair]
-description = "Pair Moonlight on this Mac with Sunshine on the Windows 11 VM (one time per machine)"
+description = "Pair Moonlight on this machine with a Windows VM (default Windows11; other host: -- <address>)"
 run = "scripts/with-secrets.sh scripts/moonlight-pair.sh"
 
 [tasks.windows-desktop]
 description = "Stream the Windows 11 desktop with Moonlight"
 run = "/Applications/Moonlight.app/Contents/MacOS/Moonlight stream 192.168.128.72 Desktop"
+
+[tasks.win-testing-desktop]
+description = "Stream the Win-testing desktop with Moonlight"
+run = "/Applications/Moonlight.app/Contents/MacOS/Moonlight stream 192.168.128.73 Desktop"
 
 [tasks.ci]
 description = "Everything CI runs (no Proxmox access needed)"

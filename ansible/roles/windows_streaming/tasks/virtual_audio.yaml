@@ -1,39 +1,6 @@
 ---
-- name: Create the virtual display settings directory
-  ansible.windows.win_file:
-    path: 'C:\VirtualDisplayDriver'
-    state: directory
-
-- name: Configure the virtual display
-  ansible.windows.win_template:
-    src: vdd_settings.xml.j2
-    dest: 'C:\VirtualDisplayDriver\vdd_settings.xml'
-  register: windows_streaming_vdd_settings
-
-- name: Install the virtual display driver
-  ansible.builtin.include_tasks: root_driver.yaml
-  vars:
-    driver:
-      name: vdd
-      url: "{{ windows_streaming_vdd_url }}"
-      folder: VirtualDisplayDriver
-      inf: MttVDD.inf
-      cat: mttvdd.cat
-      hardware_id: 'Root\MttVDD'
-      class_name: Display
-      class_guid: 4d36e968-e325-11ce-bfc1-08002be10318
-
-# The driver reads its settings when the device starts.
-- name: Restart the virtual display to apply new settings
-  ansible.windows.win_powershell:
-    script: |
-      $device = Get-PnpDevice -PresentOnly | Where-Object HardwareID -contains 'Root\MttVDD'
-      $device | Disable-PnpDevice -Confirm:$false
-      $device | Enable-PnpDevice -Confirm:$false
-  when: windows_streaming_vdd_settings is changed and windows_streaming_driver_present.output[0]
-
-# With nothing plugged into the rear jacks or the GPU, Windows has no usable
-# speaker for Sunshine to capture. Sunshine switches to this virtual one for
+# With nothing plugged into the rear jacks or the GPU (or no sound card at
+# all), Windows has no usable speaker for Sunshine to capture. Sunshine switches to this virtual one for
 # the length of a stream and plays it on the client.
 #
 # The MTT project's own audio driver is not usable here: it is a kernel

@@ -1,4 +1,11 @@
 ---
+# Whether this guest has the passed-through NVIDIA card. With it: driver
+# floor, virtual display, NVENC. Without it: Sunshine captures the emulated
+# display and encodes in software.
+windows_streaming_gpu: true
+# Leave only the virtual display active once Windows is up (GPU hosts).
+windows_streaming_hide_emulated_display: "{{ windows_streaming_gpu }}"
+
 # NVIDIA refuses to start in a VM (Device Manager code 43) on drivers older
 # than 465.89; anything at or above this floor is left alone.
 windows_streaming_nvidia_min_version: "465.89"
@@ -12,14 +19,16 @@ windows_streaming_sunshine_url: >-
   https://github.com/SunshineStream/Sunshine/releases/download/{{
   windows_streaming_sunshine_version }}/Sunshine-Windows-AMD64-installer.msi
 windows_streaming_sunshine_dir: 'C:\Program Files\Sunshine'
-windows_streaming_sunshine_name: Windows11
+windows_streaming_sunshine_name: "{{ inventory_hostname }}"
 windows_streaming_sunshine_username: pmoros
 # Web UI password; comes from secrets/prod.sops.yaml via `mise run ansible-windows`.
 windows_streaming_sunshine_password: "{{ lookup('ansible.builtin.env', 'SUNSHINE_PASSWORD') }}"
 
 # Static address, so Moonlight and this inventory have something stable to
 # point at. Applied last: the connection drops when it changes.
-windows_streaming_address: 192.168.128.72
+# Set per host in ansible/inventory/windows.yaml (not derived from
+# ansible_host: the first run reaches the guest on its DHCP address).
+# windows_streaming_address: 192.168.128.72
 windows_streaming_prefix: 24
 windows_streaming_gateway: 192.168.128.1
 windows_streaming_dns: 192.168.128.1
