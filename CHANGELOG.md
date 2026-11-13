@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.5](https://github.com/pmoros/homelab/compare/v0.1.4...v0.1.5) (2026-11-13)
+
+
+### Documentation
+
+* laptop pins its own address, no router reservation ([#11](https://github.com/pmoros/homelab/issues/11)) ([74fe38a](https://github.com/pmoros/homelab/commit/74fe38a08401aee11c316f16b48fa7449e762075))
+
 ## [0.1.4](https://github.com/pmoros/homelab/compare/v0.1.3...v0.1.4) (2026-11-13)
 
 
