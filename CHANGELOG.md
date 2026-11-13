@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.6](https://github.com/pmoros/homelab/compare/v0.1.5...v0.1.6) (2026-11-13)
+
+
+### Features
+
+* optional agentic layer (Claude Code + herdr on opted-in guests) ([#13](https://github.com/pmoros/homelab/issues/13)) ([441e51c](https://github.com/pmoros/homelab/commit/441e51cecb161e1bda50830bdc716be10365e542))
+
 ## [0.1.5](https://github.com/pmoros/homelab/compare/v0.1.4...v0.1.5) (2026-11-13)
 
 
