@@ -1,0 +1,7 @@
+---
+# Opt-in membership for the optional agentic layer (ADR-006). Static on
+# purpose: hosts join by being listed here, not by the tofu `guests` output, so
+# the layer stays out of OpenTofu state. Names must match guests.yaml.
+agentic:
+  hosts:
+    ubuntu-gpu:

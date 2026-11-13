@@ -1,0 +1,5 @@
+---
+# Account the tools are installed for (they live in its ~/.local/bin).
+agent_tools_user: "{{ ansible_user }}"
+agent_tools_claude_installer: https://claude.ai/install.sh
+agent_tools_herdr_installer: https://herdr.dev/install.sh

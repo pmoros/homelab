@@ -11,6 +11,7 @@ history, enforced by tooling.
 | Provisioning | OpenTofu + [bpg/proxmox](https://registry.terraform.io/providers/bpg/proxmox), [tailscale](https://registry.terraform.io/providers/tailscale/tailscale) | VMs, hardware mappings, images, the tailnet policy (drift-detected, plan/apply) |
 | Configuration | Ansible | PVE host hygiene + GPU passthrough boot config, in-guest baseline and NVIDIA driver, Tailscale membership |
 | Toolchain | [mise](https://mise.jdx.dev) | Pinned tools, env, tasks — the only thing you install by hand |
+| Optional: agentic | Ansible role `agent_tools` | Claude Code + herdr on opted-in guests ([runbook](docs/runbooks/agentic-workspace.md)); not part of the core flows |
 | Secrets | SOPS + age | Encrypted in-repo; one age key carried via 1Password |
 | State | OpenTofu native encryption | `terraform.tfstate` committed **encrypted** (AES-GCM) |
 
@@ -55,6 +56,7 @@ mise run apply          # apply + auto-commit encrypted state (pull-first)
 mise run inventory      # regenerate ansible inventory from tofu outputs
 mise run ansible-guests # converge guests (baseline role)
 mise run ansible-pve    # converge the PVE host
+mise run ansible-agentic # optional: Claude Code + herdr on the guests in ansible/inventory/agentic.yaml
 mise run lint           # all pre-commit hooks
 mise run test           # tofu validate + unit tests (mocked provider) + ansible-lint + static scenarios
 mise run acceptance     # read-only acceptance scenarios against the live host
