@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/pmoros/homelab/compare/v0.1.1...v0.1.2) (2026-11-13)
+
+
+### Features
+
+* docker host vm with portainer, repo-CA TLS, ansible-managed host network ([4564d77](https://github.com/pmoros/homelab/commit/4564d77f2a4fcf75dca19ffcd9edcab7642ac317))
+
 ## [0.1.1](https://github.com/pmoros/homelab/compare/v0.1.0...v0.1.1) (2026-11-13)
 
 
