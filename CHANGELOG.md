@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.3](https://github.com/pmoros/homelab/compare/v0.1.2...v0.1.3) (2026-11-13)
+
+
+### Features
+
+* gpu passthrough vm fleet, adopted from pre-IaC drift ([#4](https://github.com/pmoros/homelab/issues/4)) ([4100fc8](https://github.com/pmoros/homelab/commit/4100fc820ede17afe9582a55f6a8c3bcc07f837d))
+* sunshine stream hosts on the windows vms, with moonlight pairing ([#7](https://github.com/pmoros/homelab/issues/7)) ([4032619](https://github.com/pmoros/homelab/commit/403261901bbf878e49ce21e61a0a669866dd1342))
+
 ## [0.1.2](https://github.com/pmoros/homelab/compare/v0.1.1...v0.1.2) (2026-11-13)
 
 
