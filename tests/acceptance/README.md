@@ -11,6 +11,7 @@ to pass.
 | [parallel_workloads](features/parallel_workloads.feature) | Test VMs running beside the active GPU VM |
 | [offline_access](features/offline_access.feature) | No-internet operation and physical break-glass access |
 | [remote_access](features/remote_access.feature) | Reaching trinity and ubuntu-gpu from the Mac and phone over Tailscale |
+| [agentic_workspace](features/agentic_workspace.feature) | The optional layer: Claude Code and herdr on opted-in guests |
 
 ## Running
 

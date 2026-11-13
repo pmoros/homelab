@@ -1,0 +1,76 @@
+---
+# Claude Code and herdr for one account. Both installers are the vendors' own
+# and drop a binary in ~/.local/bin; each updates itself afterwards
+# (`claude update`, `herdr update`), so this role only installs what is missing.
+# Logging in to Claude is a manual step (account auth, see the runbook).
+- name: Look up the account
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ agent_tools_user }}"
+
+- name: Remember its home directory
+  ansible.builtin.set_fact:
+    agent_tools_home: "{{ ansible_facts['getent_passwd'][agent_tools_user][4] }}"
+
+- name: Install curl
+  ansible.builtin.apt:
+    name: curl
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Download the installers
+  ansible.builtin.get_url:
+    url: "{{ item.url }}"
+    dest: "/var/tmp/{{ item.name }}-install.sh"
+    owner: "{{ agent_tools_user }}"
+    mode: "0700"
+    force: true
+  loop:
+    - name: claude
+      url: "{{ agent_tools_claude_installer }}"
+    - name: herdr
+      url: "{{ agent_tools_herdr_installer }}"
+  loop_control:
+    label: "{{ item.name }}"
+  changed_when: false
+
+- name: Install Claude Code
+  ansible.builtin.command: "bash /var/tmp/claude-install.sh"
+  args:
+    creates: "{{ agent_tools_home }}/.local/bin/claude"
+  become: true
+  become_user: "{{ agent_tools_user }}"
+  environment:
+    HOME: "{{ agent_tools_home }}"
+
+- name: Install herdr
+  ansible.builtin.command: "sh /var/tmp/herdr-install.sh"
+  args:
+    creates: "{{ agent_tools_home }}/.local/bin/herdr"
+  become: true
+  become_user: "{{ agent_tools_user }}"
+  environment:
+    HOME: "{{ agent_tools_home }}"
+
+# First line on purpose: Ubuntu's ~/.bashrc returns early for non-interactive
+# shells, so anything below that guard is invisible to `ssh host claude` and to
+# remote terminals started by hc.
+- name: Put ~/.local/bin on the PATH of non-interactive shells
+  ansible.builtin.lineinfile:
+    path: "{{ agent_tools_home }}/.bashrc"
+    regexp: '^export PATH="\$HOME/\.local/bin:\$PATH"$'
+    line: 'export PATH="$HOME/.local/bin:$PATH"'
+    insertbefore: BOF
+    owner: "{{ agent_tools_user }}"
+    create: true
+    mode: "0644"
+
+- name: Verify the tools run
+  ansible.builtin.command: "{{ agent_tools_home }}/.local/bin/{{ item }} --version"
+  loop:
+    - claude
+    - herdr
+  become: true
+  become_user: "{{ agent_tools_user }}"
+  changed_when: false

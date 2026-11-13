@@ -99,6 +99,10 @@ run = "scripts/with-secrets.sh scripts/with-tailscale-keys.sh ansible-playbook a
 description = "Converge all guests (baseline, docker, GPU driver, tailnet membership)"
 run = "scripts/with-secrets.sh scripts/with-tailscale-keys.sh ansible-playbook ansible/playbooks/guests.yaml"
 
+[tasks.ansible-agentic]
+description = "Optional: install Claude Code + herdr on the hosts listed in ansible/inventory/agentic.yaml (narrow with -- --limit <name>)"
+run = "ansible-playbook ansible/playbooks/agentic.yaml"
+
 [tasks.ansible-windows]
 description = "Converge the Windows VMs as Sunshine stream hosts (they must be running; narrow with -- --limit <name>)"
 run = "scripts/with-secrets.sh ansible-playbook ansible/playbooks/windows.yaml"

@@ -680,3 +680,81 @@ def remote_runbook_join(ctx):
 @then("it says what to do when ubuntu-gpu is stopped because Windows11 has the GPU")
 def remote_runbook_gpu_turns(ctx):
     assert "Windows11" in ctx["doc"] and "jump" in ctx["doc"]
+
+
+# --- agentic workspace -------------------------------------------------------
+
+def agentic_hosts():
+    text = (REPO / "ansible/inventory/agentic.yaml").read_text()
+    return re.findall(r"^    ([\w-]+):\s*$", text, flags=re.M)
+
+
+@when(parsers.parse('I read the agentic layer in "{agentic}" and "{core}"'))
+def read_agentic_layer(ctx, agentic, core):
+    ctx["agentic"] = (REPO / agentic).read_text()
+    ctx["core"] = (REPO / core).read_text()
+
+
+@then('the agentic playbook only targets the "agentic" group')
+def agentic_targets_group(ctx):
+    assert re.findall(r"^\s+hosts: (\S+)", ctx["agentic"], flags=re.M) == ["agentic"]
+
+
+@then('the core guests playbook does not use the "agent_tools" role')
+def core_skips_agentic(ctx):
+    assert "agent_tools" not in ctx["core"]
+
+
+@then('"mise run ansible-agentic" exists')
+def agentic_task_exists():
+    assert "[tasks.ansible-agentic]" in (REPO / "mise.toml").read_text()
+
+
+@then("every host in the agentic inventory is a guest")
+def agentic_hosts_are_guests():
+    guests_inventory = (REPO / "ansible/inventory/guests.yaml").read_text()
+    assert agentic_hosts()
+    for name in agentic_hosts():
+        assert f"    {name}:" in guests_inventory, name
+
+
+@given(parsers.parse('the hosts listed in "{path}"'))
+def listed_hosts(ctx, path):
+    ctx["hosts"] = agentic_hosts()
+    assert ctx["hosts"], path
+
+
+@when(parsers.parse('I run "{first}" and "{second}" on each over SSH without a login shell'))
+def run_tools(ctx, first, second):
+    ctx["versions"] = {name: [guest(name, cmd) for cmd in (first, second)] for name in ctx["hosts"]}
+
+
+@then("both print a version")
+def tools_print_versions(ctx):
+    for name, results in ctx["versions"].items():
+        for result in results:
+            assert result.returncode == 0 and result.stdout.strip(), f"{name}: {result.stderr}"
+
+
+@then("it says how to opt a host in and run the playbook")
+def agentic_runbook_optin(ctx):
+    for needle in ("ansible/inventory/agentic.yaml", "mise run ansible-agentic"):
+        assert needle in ctx["doc"], needle
+
+
+@then("it says that signing in to Claude is manual and how to do it without a browser")
+def agentic_runbook_login(ctx):
+    for needle in ("ssh -t", "claude", "URL"):
+        assert needle in ctx["doc"], needle
+
+
+@then("it says how to make the host appear in the app, and which herdr command does not")
+def agentic_runbook_hc(ctx):
+    for needle in ("hc machine add", "herdr machine add"):
+        assert needle in ctx["doc"], needle
+
+
+@then("it says what to do when the host key changed after a rebuild")
+def agentic_runbook_hostkey(ctx):
+    for needle in ("REMOTE HOST IDENTIFICATION HAS CHANGED", "ssh-keygen -R"):
+        assert needle in ctx["doc"], needle

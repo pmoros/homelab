@@ -1,0 +1,12 @@
+---
+# Optional layer: not part of guests.yaml, run it on purpose with
+# `mise run ansible-agentic`. See docs/runbooks/agentic-workspace.md.
+- name: Agentic workspace tools
+  hosts: agentic
+  become: true
+  pre_tasks:
+    - name: Wait for ssh to settle
+      ansible.builtin.wait_for_connection:
+        timeout: 60
+  roles:
+    - agent_tools
