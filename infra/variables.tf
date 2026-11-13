@@ -1,7 +1,7 @@
 variable "node_name" {
   description = "Proxmox node name (see `pvesh get /nodes` or the UI sidebar)"
   type        = string
-  default     = "pve"
+  default     = "trinity"
 }
 
 variable "datastore_id" {

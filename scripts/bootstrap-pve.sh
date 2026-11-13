@@ -7,7 +7,8 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
-OP_ITEM="${HOMELAB_OP_ITEM:-di5ow4xiksuoqonws6pm3ebh4i}"
+# 1Password item "proxmox root" (vault Personal, tag homelab)
+OP_ITEM="${HOMELAB_OP_ITEM:-kh4dms7qqz7ydgjzcap37vjssa}"
 ENDPOINT="${PROXMOX_VE_ENDPOINT:-https://192.168.128.16:8006/}"
 API="${ENDPOINT%/}/api2/json"
 PVE_HOST="$(echo "$ENDPOINT" | sed -E 's|https?://([^:/]+).*|\1|')"
@@ -18,8 +19,9 @@ SSH_PUBKEY_FILE="$HOME/.ssh/homelab.pub"
 ROTATE=0
 [[ "${1:-}" == "--rotate-token" ]] && ROTATE=1
 
-# Privileges the bpg provider documents as required for VM/LXC/image management.
-PRIVS="Datastore.Allocate,Datastore.AllocateSpace,Datastore.AllocateTemplate,Datastore.Audit,Pool.Allocate,Sys.Audit,Sys.Console,Sys.Modify,SDN.Use,VM.Allocate,VM.Audit,VM.Clone,VM.Config.CDROM,VM.Config.Cloudinit,VM.Config.CPU,VM.Config.Disk,VM.Config.HWType,VM.Config.Memory,VM.Config.Network,VM.Config.Options,VM.Migrate,VM.Monitor,VM.PowerMgmt,User.Modify"
+# Privileges the bpg provider needs for VM/LXC/image management.
+# PVE 9 removed VM.Monitor (replaced by VM.GuestAgent.*).
+PRIVS="Datastore.Allocate,Datastore.AllocateSpace,Datastore.AllocateTemplate,Datastore.Audit,Pool.Allocate,Sys.Audit,Sys.Console,Sys.Modify,SDN.Use,VM.Allocate,VM.Audit,VM.Clone,VM.Config.CDROM,VM.Config.Cloudinit,VM.Config.CPU,VM.Config.Disk,VM.Config.HWType,VM.Config.Memory,VM.Config.Network,VM.Config.Options,VM.Migrate,VM.GuestAgent.Audit,VM.PowerMgmt,User.Modify"
 
 command -v op >/dev/null || { echo "1Password CLI (op) not found — mise install"; exit 1; }
 command -v sops >/dev/null || { echo "sops not found — mise install"; exit 1; }
