@@ -8,13 +8,28 @@ history, enforced by tooling.
 
 | Layer | Tool | What it owns |
 |---|---|---|
-| Provisioning | OpenTofu + [bpg/proxmox](https://registry.terraform.io/providers/bpg/proxmox) | VMs, LXC containers, images (drift-detected, plan/apply) |
-| Configuration | Ansible | PVE host hygiene + in-guest baseline (users, ssh, updates) |
+| Provisioning | OpenTofu + [bpg/proxmox](https://registry.terraform.io/providers/bpg/proxmox) | VMs, hardware mappings, images (drift-detected, plan/apply) |
+| Configuration | Ansible | PVE host hygiene + GPU passthrough boot config, in-guest baseline and NVIDIA driver |
 | Toolchain | [mise](https://mise.jdx.dev) | Pinned tools, env, tasks — the only thing you install by hand |
 | Secrets | SOPS + age | Encrypted in-repo; one age key carried via 1Password |
 | State | OpenTofu native encryption | `terraform.tfstate` committed **encrypted** (AES-GCM) |
 
 Design rationale lives in [docs/adr/](docs/adr/).
+
+## Fleet
+
+One GTX 1660 SUPER, no integrated graphics: the two GPU VMs take turns, and
+the host itself is headless (see the [offline-access runbook](docs/runbooks/offline-access.md)).
+
+| VM | ID | Size | GPU | Notes |
+|---|---|---|---|---|
+| `Windows11` | 100 | 12 vCPU / 20 GiB | yes | boots the passed-through Samsung NVMe; started by hand |
+| `ubuntu-gpu` | 103 | 12 vCPU / 20 GiB / 600 GiB | yes | `192.168.128.70`, autostarts with the host |
+| `Win-testing` | 101 | 4 vCPU / 6 GiB / 100 GiB | no | runs beside either GPU VM |
+| `ubuntu-server` | 102 | 2 vCPU / 2 GiB / 30 GiB | no | `192.168.128.71`, disposable |
+
+How the fleet is meant to behave is written down as Gherkin scenarios in
+[tests/acceptance/](tests/acceptance/README.md).
 
 ## Quick start (new machine)
 
@@ -38,7 +53,8 @@ mise run inventory      # regenerate ansible inventory from tofu outputs
 mise run ansible-guests # converge guests (baseline role)
 mise run ansible-pve    # converge the PVE host
 mise run lint           # all pre-commit hooks
-mise run test           # tofu validate + unit tests (mocked provider) + ansible-lint
+mise run test           # tofu validate + unit tests (mocked provider) + ansible-lint + static scenarios
+mise run acceptance     # read-only acceptance scenarios against the live host
 ```
 
 ## Workflow: trunk-based + release-please
@@ -65,9 +81,10 @@ mise run test           # tofu validate + unit tests (mocked provider) + ansible
 ## Layout
 
 ```
-infra/     OpenTofu root module, modules/{vm,lxc}, tests/ (mocked provider)
-ansible/   inventory, playbooks, roles/baseline
+infra/     OpenTofu root module, modules/{vm,windows_vm}, tests/ (mocked provider)
+ansible/   inventory, playbooks, roles (host passthrough, guest baseline, nvidia)
 secrets/   sops-encrypted env files (safe in git)
 scripts/   apply guard, inventory gen, bootstrap, encryption checks
-docs/      bootstrap runbook + ADRs
+docs/      bootstrap + offline-access runbooks, ADRs
+tests/     acceptance scenarios (Gherkin)
 ```
