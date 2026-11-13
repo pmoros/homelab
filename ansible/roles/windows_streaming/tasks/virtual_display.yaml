@@ -1,0 +1,75 @@
+---
+- name: Create the virtual display settings directory
+  ansible.windows.win_file:
+    path: 'C:\VirtualDisplayDriver'
+    state: directory
+
+- name: Configure the virtual display
+  ansible.windows.win_template:
+    src: vdd_settings.xml.j2
+    dest: 'C:\VirtualDisplayDriver\vdd_settings.xml'
+  register: windows_streaming_vdd_settings
+
+- name: Check for the virtual display device
+  ansible.windows.win_powershell:
+    script: |
+      $Ansible.Changed = $false
+      [bool](Get-PnpDevice -PresentOnly | Where-Object HardwareID -contains 'Root\MttVDD')
+  register: windows_streaming_vdd_present
+
+- name: Install the virtual display driver
+  when: not windows_streaming_vdd_present.output[0]
+  block:
+    - name: Download the virtual display driver and nefcon
+      ansible.windows.win_get_url:
+        url: "{{ item.url }}"
+        dest: 'C:\Windows\Temp\{{ item.name }}.zip'
+      loop:
+        - name: vdd
+          url: "{{ windows_streaming_vdd_url }}"
+        - name: nefcon
+          url: "{{ windows_streaming_nefcon_url }}"
+
+    - name: Unpack them
+      community.windows.win_unzip:
+        src: 'C:\Windows\Temp\{{ item }}.zip'
+        dest: 'C:\Windows\Temp\{{ item }}'
+      loop: [vdd, nefcon]
+
+    # A silent driver install needs its publisher trusted first; otherwise
+    # Windows waits on a confirmation dialog nobody can see.
+    - name: Trust the driver's publisher certificate
+      ansible.windows.win_powershell:
+        script: |
+          $signer = (Get-AuthenticodeSignature 'C:\Windows\Temp\vdd\VirtualDisplayDriver\mttvdd.cat').SignerCertificate
+          $store = Get-Item Cert:\LocalMachine\TrustedPublisher
+          $store.Open('ReadWrite'); $store.Add($signer); $store.Close()
+
+    # Success is judged by the device, not by nefcon's exit status: adding a
+    # display resets the session's output streams mid-command.
+    - name: Create the device node and install the driver
+      ansible.windows.win_powershell:
+        script: |
+          $nefcon = 'C:\Windows\Temp\nefcon\x64\nefconc.exe'
+          $inf = 'C:\Windows\Temp\vdd\VirtualDisplayDriver\MttVDD.inf'
+          & $nefcon --create-device-node --hardware-id 'Root\MttVDD' --class-name Display `
+            --class-guid '4d36e968-e325-11ce-bfc1-08002be10318' --no-duplicates | Out-Null
+          & $nefcon --install-driver --inf-path $inf | Out-Null
+          Start-Sleep 5
+          $device = Get-PnpDevice -PresentOnly | Where-Object HardwareID -contains 'Root\MttVDD'
+          if (-not $device -or $device.Status -ne 'OK') { $Ansible.Failed = $true }
+
+    - name: Remove the downloads
+      ansible.windows.win_file:
+        path: 'C:\Windows\Temp\{{ item }}'
+        state: absent
+      loop: [vdd, vdd.zip, nefcon, nefcon.zip]
+
+# The driver reads its settings when the device starts.
+- name: Restart the virtual display to apply new settings
+  ansible.windows.win_powershell:
+    script: |
+      $device = Get-PnpDevice -PresentOnly | Where-Object HardwareID -contains 'Root\MttVDD'
+      $device | Disable-PnpDevice -Confirm:$false
+      $device | Enable-PnpDevice -Confirm:$false
+  when: windows_streaming_vdd_settings is changed and windows_streaming_vdd_present.output[0]

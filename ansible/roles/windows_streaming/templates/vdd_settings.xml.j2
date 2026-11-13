@@ -1,0 +1,34 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- Managed by ansible (role windows_streaming) - do not edit. -->
+<vdd_settings>
+    <monitors>
+        <count>1</count>
+    </monitors>
+    <gpu>
+        <friendlyname>{{ windows_streaming_vdd_gpu }}</friendlyname>
+    </gpu>
+    <global>
+{% for rate in windows_streaming_vdd_refresh_rates %}
+        <g_refresh_rate>{{ rate }}</g_refresh_rate>
+{% endfor %}
+    </global>
+    <resolutions>
+{% for width, height in windows_streaming_vdd_resolutions %}
+        <resolution>
+            <width>{{ width }}</width>
+            <height>{{ height }}</height>
+            <refresh_rate>60</refresh_rate>
+        </resolution>
+{% endfor %}
+    </resolutions>
+    <options>
+        <CustomEdid>false</CustomEdid>
+        <PreventSpoof>false</PreventSpoof>
+        <EdidCeaOverride>false</EdidCeaOverride>
+        <HardwareCursor>true</HardwareCursor>
+        <SDR10bit>false</SDR10bit>
+        <HDRPlus>false</HDRPlus>
+        <logging>false</logging>
+        <debuglogging>false</debuglogging>
+    </options>
+</vdd_settings>
