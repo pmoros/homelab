@@ -11,6 +11,9 @@ import pytest
 REPO = Path(__file__).resolve().parents[2]
 HOST = "192.168.128.16"
 GUEST_IPS = {"ubuntu-gpu": "192.168.128.70", "ubuntu-server": "192.168.128.71"}
+# Windows guests are shut down from inside over SSH: an ACPI power-button
+# event sent while Windows is still booting is silently lost.
+WINDOWS_SSH = {"Windows11": "pmoro@192.168.128.72", "Win-testing": "pmoro@192.168.128.73"}
 GPU_VMS = ("Windows11", "ubuntu-gpu")
 TEST_VMS = ("Win-testing", "ubuntu-server")
 
@@ -90,10 +93,21 @@ def start(name):
     return host(f"qm start {vmid(name)}")
 
 
-def shut_down(name, timeout=180):
+def windows(name, cmd, timeout=60):
+    return run(
+        [*SSH, "-i", os.path.expanduser("~/.ssh/homelab"), "-o", "StrictHostKeyChecking=no",
+         "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR", WINDOWS_SSH[name], cmd],
+        timeout=timeout,
+    )
+
+
+def shut_down(name, timeout=300):
     if status(name) == "running":
-        host(f"qm shutdown {vmid(name)} --timeout {timeout}", timeout=timeout + 30)
-    assert status(name) == "stopped", f"{name} did not shut down within {timeout}s"
+        if name in WINDOWS_SSH and wait_for(lambda: windows(name, "ver").returncode == 0, 120):
+            windows(name, "shutdown /s /f /t 0")
+        else:
+            host(f"qm shutdown {vmid(name)} --timeout {timeout}", timeout=timeout + 30)
+    assert wait_for(lambda: status(name) == "stopped", timeout), f"{name} did not shut down within {timeout}s"
 
 
 def ensure_gpu_vm(name):
