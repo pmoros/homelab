@@ -11,6 +11,13 @@ repos:
       - id: check-merge-conflict
       - id: check-added-large-files
 
+  - repo: https://github.com/compilerla/conventional-pre-commit
+    rev: v4.3.0
+    hooks:
+      - id: conventional-pre-commit
+        name: commit message is conventional (drives release-please versioning)
+        stages: [commit-msg]
+
   - repo: local
     hooks:
       - id: gitleaks

@@ -41,6 +41,19 @@ mise run lint           # all pre-commit hooks
 mise run test           # tofu validate + unit tests (mocked provider) + ansible-lint
 ```
 
+## Workflow: trunk-based + release-please
+
+- Everything lands on `main`, either directly or via short-lived branches —
+  no develop/release branches. Keep changes small and always-releasable.
+- Commits follow [Conventional Commits](https://www.conventionalcommits.org)
+  (enforced by a `commit-msg` hook): `feat:` bumps minor, `fix:` bumps patch,
+  `feat!:`/`BREAKING CHANGE:` bumps major (minor while pre-1.0). State
+  auto-commits from `mise run apply` are `chore(state):` — never release-worthy.
+- [release-please](https://github.com/googleapis/release-please) watches `main`
+  and maintains a rolling release PR with the next version and CHANGELOG;
+  **merging that PR is the release** (tag + GitHub Release). Versions live in
+  `.release-please-manifest.json` / `version.txt`, never hand-edited.
+
 ## Repo invariants (enforced by pre-commit + CI)
 
 - Files under `secrets/` are always sops-encrypted (`check-sops-encrypted.sh`).

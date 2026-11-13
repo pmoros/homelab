@@ -29,7 +29,7 @@ ANSIBLE_CONFIG = "{{config_root}}/ansible/ansible.cfg"
 description = "One-time machine setup: ansible collections + git hooks"
 run = [
   "ansible-galaxy collection install -r ansible/requirements.yaml",
-  "pre-commit install",
+  "pre-commit install --hook-type pre-commit --hook-type commit-msg",
 ]
 
 [tasks.doctor]
