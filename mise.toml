@@ -44,6 +44,10 @@ run = "scripts/doctor.sh"
 description = "Initialize OpenTofu (providers, modules)"
 run = "scripts/with-secrets.sh tofu -chdir=infra init"
 
+[tasks.init-offline]
+description = "Init without touching state (CI: no age key, no state passphrase)"
+run = "scripts/with-secrets.sh tofu -chdir=infra init -backend=false"
+
 [tasks.fmt]
 description = "Format OpenTofu code"
 run = "tofu -chdir=infra fmt -recursive"

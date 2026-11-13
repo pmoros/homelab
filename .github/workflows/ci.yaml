@@ -27,7 +27,7 @@ jobs:
         run: ansible-galaxy collection install -r ansible/requirements.yaml
 
       - name: Init OpenTofu (providers only; no age key in CI — offline mode)
-        run: mise run init
+        run: mise run init-offline
 
       - name: Lint + test
         run: mise run ci
