@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.1.1](https://github.com/pmoros/homelab/compare/v0.1.0...v0.1.1) (2026-11-13)
+
+
+### Features
+
+* first live apply — example vm and lxc on trinity ([facc286](https://github.com/pmoros/homelab/commit/facc286f3fb4636e54f2feb892b6de8d4b3c5612))
+
+
+### Bug Fixes
+
+* **ci:** init without state backend — CI has no state passphrase by design ([1da5a4d](https://github.com/pmoros/homelab/commit/1da5a4d926d0bb0cc38686740c1338255a4803f4))
+* pve9 privileges, trinity node name, new 1password item ref ([0a95947](https://github.com/pmoros/homelab/commit/0a9594734ac880dd8185a0c0346b52c4e2a655ae))
+
+
+### Documentation
+
+* live bootstrap findings — network fixes, ssh-agent requirement, item rename ([333836f](https://github.com/pmoros/homelab/commit/333836f3c58b04ce00f2cbd2e78e3ede4bb474fe))
+
 ## 0.1.0 (2026-11-13)
 
 
