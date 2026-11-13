@@ -21,7 +21,9 @@ ROTATE=0
 
 # Privileges the bpg provider needs for VM/LXC/image management.
 # PVE 9 removed VM.Monitor (replaced by VM.GuestAgent.*).
-PRIVS="Datastore.Allocate,Datastore.AllocateSpace,Datastore.AllocateTemplate,Datastore.Audit,Pool.Allocate,Sys.Audit,Sys.Console,Sys.Modify,SDN.Use,VM.Allocate,VM.Audit,VM.Clone,VM.Config.CDROM,VM.Config.Cloudinit,VM.Config.CPU,VM.Config.Disk,VM.Config.HWType,VM.Config.Memory,VM.Config.Network,VM.Config.Options,VM.Migrate,VM.GuestAgent.Audit,VM.PowerMgmt,User.Modify"
+# Mapping.* covers the PCI/USB resource mappings passthrough VMs refer to
+# (an API token may only pass through mapped devices, never raw addresses).
+PRIVS="Datastore.Allocate,Datastore.AllocateSpace,Datastore.AllocateTemplate,Datastore.Audit,Mapping.Audit,Mapping.Modify,Mapping.Use,Pool.Allocate,Sys.Audit,Sys.Console,Sys.Modify,SDN.Use,VM.Allocate,VM.Audit,VM.Clone,VM.Config.CDROM,VM.Config.Cloudinit,VM.Config.CPU,VM.Config.Disk,VM.Config.HWType,VM.Config.Memory,VM.Config.Network,VM.Config.Options,VM.Migrate,VM.GuestAgent.Audit,VM.PowerMgmt,User.Modify"
 
 command -v op >/dev/null || { echo "1Password CLI (op) not found — mise install"; exit 1; }
 command -v sops >/dev/null || { echo "sops not found — mise install"; exit 1; }

@@ -9,11 +9,40 @@ terraform {
   }
 }
 
+# Proxmox's own cloud-init network config renames the NIC to eth0, which
+# fails on images that bring the link up in the initrd (Ubuntu 26.04): the
+# static address then never applies and the guest falls back to DHCP. This
+# snippet matches the NIC as it is instead of renaming it.
+resource "proxmox_virtual_environment_file" "network_config" {
+  content_type = "snippets"
+  datastore_id = var.snippets_datastore_id
+  node_name    = var.node_name
+
+  source_raw {
+    file_name = "${var.name}-network-config.yaml"
+    data = yamlencode({
+      version = 2
+      ethernets = {
+        lan = {
+          match       = { name = "en*" }
+          addresses   = [var.ipv4_cidr]
+          routes      = [{ to = "default", via = var.gateway }]
+          nameservers = { addresses = [var.nameserver] }
+        }
+      }
+    })
+  }
+}
+
 resource "proxmox_virtual_environment_vm" "this" {
   name      = var.name
   node_name = var.node_name
   vm_id     = var.vm_id
   tags      = ["homelab", "opentofu"]
+
+  on_boot = var.on_boot
+  bios    = var.firmware
+  machine = var.machine
 
   # The guest agent is installed by the ansible baseline role, not the cloud
   # image; keep it disabled here so tofu never blocks waiting for it, and use
@@ -31,6 +60,28 @@ resource "proxmox_virtual_environment_vm" "this" {
 
   memory {
     dedicated = var.memory_mb
+  }
+
+  dynamic "efi_disk" {
+    for_each = var.firmware == "ovmf" ? [1] : []
+
+    content {
+      datastore_id = var.datastore_id
+      type         = "4m"
+      # No Secure Boot: the NVIDIA kernel modules are not signed for it.
+      pre_enrolled_keys = false
+    }
+  }
+
+  dynamic "hostpci" {
+    for_each = var.pci_mappings
+
+    content {
+      device  = "hostpci${hostpci.key}"
+      mapping = hostpci.value
+      pcie    = true
+      rombar  = true
+    }
   }
 
   disk {
@@ -53,18 +104,21 @@ resource "proxmox_virtual_environment_vm" "this" {
   }
 
   initialization {
-    datastore_id = var.datastore_id
-
-    ip_config {
-      ipv4 {
-        address = var.ipv4_cidr
-        gateway = var.gateway
-      }
-    }
+    datastore_id         = var.datastore_id
+    network_data_file_id = proxmox_virtual_environment_file.network_config.id
+    # No full apt upgrade on first boot: it must come up without internet,
+    # and unattended-upgrades (baseline role) takes over from there.
+    upgrade = false
 
     user_account {
       username = var.username
       keys     = var.ssh_public_keys
     }
+  }
+
+  # Power state is the operator's call (the two GPU VMs take turns on one
+  # card); an apply must never start or stop a guest behind their back.
+  lifecycle {
+    ignore_changes = [started]
   }
 }

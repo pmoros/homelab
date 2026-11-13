@@ -42,8 +42,22 @@ from 1Password and never written to disk):
    `secrets/prod.sops.yaml` (sops-encrypted).
 4. Install `~/.ssh/homelab.pub` for root on the PVE host (for `mise run ansible-pve`).
 
-Then: `mise run init && mise run apply`, `mise run inventory`,
+Then: `mise run ansible-pve` (GPU passthrough boot config; reboot the host
+when it says so), `mise run init && mise run apply`, `mise run inventory`,
 `mise run ansible-guests`.
+
+Re-run the script after pulling a change to its privilege list (it syncs the
+role and keeps the token).
+
+### Adopting a VM that was created by hand
+
+1. Describe it in `infra/main.tf`, then
+   `scripts/with-secrets.sh tofu -chdir=infra import '<address>' trinity/<vmid>`.
+   (`import` blocks are not used: they crash `tofu test` under a mocked provider.)
+2. If it has raw passthrough lines (`hostpciN: 0000:..`, `usbN: host=..`),
+   remove them as root first — `qm set <vmid> --delete hostpci0,usb0` — since
+   the API token may neither set nor replace unmapped devices.
+3. `mise run plan` must show an in-place update, never a replacement.
 
 ## Key rotation runbook
 

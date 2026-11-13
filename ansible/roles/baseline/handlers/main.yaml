@@ -4,8 +4,9 @@
     name: ssh
     state: restarted
 
+# Not started here: the unit is bound to the agent's virtio port, which only
+# exists once the agent is enabled on the VM (udev then starts it by itself).
 - name: Enable qemu-guest-agent
   ansible.builtin.service:
     name: qemu-guest-agent
-    state: started
     enabled: true

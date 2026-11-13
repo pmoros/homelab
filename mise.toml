@@ -60,11 +60,23 @@ description = "Run all static checks (pre-commit hooks) over the whole repo"
 run = "pre-commit run --all-files"
 
 [tasks.test]
-description = "Validate + unit-test infra code and lint ansible"
+description = "Validate + unit-test infra code, lint ansible, run the @static acceptance scenarios"
 run = [
   "scripts/with-secrets.sh tofu -chdir=infra validate",
   "scripts/with-secrets.sh tofu -chdir=infra test",
   "ansible-lint ansible",
+  "uv run --no-project --with pytest==8.* --with pytest-bdd==8.* pytest tests/acceptance -m static",
+]
+
+[tasks.acceptance]
+description = "Acceptance scenarios against the live host (read-only)"
+run = "uv run --no-project --with pytest==8.* --with pytest-bdd==8.* pytest tests/acceptance -m 'live and not disruptive'"
+
+[tasks.acceptance-disruptive]
+description = "Acceptance scenarios that start/stop VMs and reboot the host (about 40 minutes; boots Windows11)"
+run = [
+  """bash -c 'read -rp "This starts and stops VMs (including Windows11) and reboots the host. Continue? [y/N] " a; [[ "$a" == y ]]'""",
+  "HOMELAB_DISRUPTIVE=1 uv run --no-project --with pytest==8.* --with pytest-bdd==8.* pytest tests/acceptance -m disruptive",
 ]
 
 [tasks.plan]

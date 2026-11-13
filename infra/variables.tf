@@ -39,35 +39,54 @@ variable "admin_ssh_public_keys" {
   type        = list(string)
 }
 
-variable "example_vm_ipv4_cidr" {
-  description = "Static address for the example VM"
+variable "ubuntu_gpu_ipv4_cidr" {
+  description = "Static address for the Ubuntu GPU VM"
   type        = string
-  default     = "192.168.128.60/24"
+  default     = "192.168.128.70/24"
 
   validation {
-    condition     = can(cidrhost(var.example_vm_ipv4_cidr, 0))
-    error_message = "example_vm_ipv4_cidr must be a valid CIDR, e.g. 192.168.128.60/24."
+    condition     = can(cidrhost(var.ubuntu_gpu_ipv4_cidr, 0))
+    error_message = "ubuntu_gpu_ipv4_cidr must be a valid CIDR, e.g. 192.168.128.70/24."
   }
 }
 
-variable "docker_vm_ipv4_cidr" {
-  description = "Static address for the docker host VM"
+variable "ubuntu_server_ipv4_cidr" {
+  description = "Static address for the small Ubuntu test VM"
   type        = string
-  default     = "192.168.128.62/24"
+  default     = "192.168.128.71/24"
 
   validation {
-    condition     = can(cidrhost(var.docker_vm_ipv4_cidr, 0))
-    error_message = "docker_vm_ipv4_cidr must be a valid CIDR, e.g. 192.168.128.62/24."
+    condition     = can(cidrhost(var.ubuntu_server_ipv4_cidr, 0))
+    error_message = "ubuntu_server_ipv4_cidr must be a valid CIDR, e.g. 192.168.128.71/24."
   }
 }
 
-variable "example_lxc_ipv4_cidr" {
-  description = "Static address for the example LXC container"
-  type        = string
-  default     = "192.168.128.61/24"
+variable "gpu_vm_cores" {
+  description = "vCPUs for each GPU VM (Windows11 and ubuntu-gpu are kept the same size)"
+  type        = number
+  default     = 12
+}
 
-  validation {
-    condition     = can(cidrhost(var.example_lxc_ipv4_cidr, 0))
-    error_message = "example_lxc_ipv4_cidr must be a valid CIDR, e.g. 192.168.128.61/24."
-  }
+variable "gpu_vm_memory_mb" {
+  description = "Memory for each GPU VM"
+  type        = number
+  default     = 20480
+}
+
+variable "host_memory_mb" {
+  description = "Usable memory on the node, as reported by `free -m`"
+  type        = number
+  default     = 31744
+}
+
+variable "datastore_capacity_gb" {
+  description = "Capacity of the guest datastore (local-lvm thin pool)"
+  type        = number
+  default     = 793
+}
+
+variable "windows_iso_file_id" {
+  description = "Windows 11 installer ISO, uploaded to the node by hand"
+  type        = string
+  default     = "local:iso/Win11_25H2_English_x64_v2.iso"
 }

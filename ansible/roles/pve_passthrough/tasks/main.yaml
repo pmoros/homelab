@@ -1,0 +1,96 @@
+---
+# Reserves the GPU for guests at boot. The CPU has no integrated graphics, so
+# after this the host has no local console — the rescue boot entry below is
+# the way back to one (docs/runbooks/offline-access.md).
+- name: Load vfio modules at boot
+  ansible.builtin.copy:
+    dest: /etc/modules-load.d/vfio.conf
+    content: |
+      vfio
+      vfio_iommu_type1
+      vfio_pci
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Rebuild initramfs
+
+# Hand-added before this repo existed; vfio_virqfd no longer exists as a module.
+- name: Remove legacy vfio entries from /etc/modules
+  ansible.builtin.lineinfile:
+    path: /etc/modules
+    regexp: '^vfio(_iommu_type1|_pci|_virqfd)?\s*$'
+    state: absent
+  notify: Rebuild initramfs
+
+- name: Bind the GPU functions to vfio-pci
+  ansible.builtin.template:
+    src: vfio.conf.j2
+    dest: /etc/modprobe.d/vfio.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Rebuild initramfs
+
+- name: Ensure grub drop-in directory exists
+  ansible.builtin.file:
+    path: /etc/default/grub.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Set kernel command line and boot menu timeout
+  ansible.builtin.copy:
+    dest: /etc/default/grub.d/passthrough.cfg
+    content: |
+      GRUB_CMDLINE_LINUX_DEFAULT="{{ pve_passthrough_cmdline }}"
+      GRUB_TIMEOUT={{ pve_passthrough_grub_timeout }}
+      GRUB_TIMEOUT_STYLE=menu
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Update grub
+
+- name: Install rescue console boot entry
+  ansible.builtin.template:
+    src: 11_rescue_console.j2
+    dest: /etc/grub.d/11_rescue_console
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Update grub
+
+# update-grub only runs on change; this catches a grub.cfg regenerated or
+# edited behind our back.
+- name: Check the rescue entry is in the boot menu
+  ansible.builtin.command: grep -qF "{{ pve_passthrough_rescue_title }}" /boot/grub/grub.cfg
+  register: pve_passthrough_rescue_present
+  changed_when: pve_passthrough_rescue_present.rc != 0
+  failed_when: false
+  notify: Update grub
+
+- name: Read the running kernel command line
+  ansible.builtin.slurp:
+    src: /proc/cmdline
+  register: pve_passthrough_running_cmdline
+
+# Starting a VM passes through the device's whole IOMMU group. If a
+# passthrough device shares its group with anything else (the host NIC, for
+# one), that takes the host down — so fail here instead. Skipped while a
+# reboot into the configured command line is still pending.
+- name: Check passthrough devices are alone in their IOMMU groups
+  ansible.builtin.shell: |
+    rc=0
+    for dev in {{ pve_passthrough_isolated_devices | join(' ') }}; do
+      for path in /sys/bus/pci/devices/${dev}*; do
+        for member in "${path}"/iommu_group/devices/*; do
+          case "${member##*/}" in
+            "${dev}"*) ;;
+            *) echo "${path##*/} shares IOMMU group with ${member##*/}"; rc=1 ;;
+          esac
+        done
+      done
+    done
+    exit "${rc}"
+  when: pve_passthrough_cmdline in (pve_passthrough_running_cmdline.content | b64decode)
+  changed_when: false

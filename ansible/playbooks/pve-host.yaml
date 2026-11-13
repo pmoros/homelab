@@ -10,6 +10,8 @@
       - /etc/apt/sources.list.d/pve-enterprise.sources
       - /etc/apt/sources.list.d/ceph.list
       - /etc/apt/sources.list.d/ceph.sources
+  roles:
+    - pve_passthrough
   tasks:
     # The host shipped with gateway/DNS from a previous network (192.168.0.1),
     # which silently broke outbound traffic. Keep both pinned to this LAN.
@@ -50,6 +52,20 @@
         group: root
         mode: "0644"
       notify: Update apt cache
+
+    # Guests get their static network config as a cloud-init snippet (see
+    # infra/modules/vm), which the stock storage config does not allow.
+    - name: Read content types of the local datastore
+      ansible.builtin.command: pvesh get /storage/local --output-format json
+      register: pve_local_storage
+      changed_when: false
+
+    - name: Allow cloud-init snippets on the local datastore
+      ansible.builtin.command: >-
+        pvesm set local --content
+        {{ ((pve_local_storage.stdout | from_json).content.split(',') + ['snippets']) | unique | join(',') }}
+      when: "'snippets' not in (pve_local_storage.stdout | from_json).content.split(',')"
+      changed_when: true
 
     - name: Install host utility packages
       ansible.builtin.apt:
