@@ -23,6 +23,10 @@ PROXMOX_VE_ENDPOINT = "https://192.168.128.16:8006/"
 SOPS_AGE_KEY_FILE = "{{env.HOME}}/.config/sops/age/keys.txt"
 # Self-signed PVE certificate; see docs/bootstrap.md for the TLS note.
 PROXMOX_VE_INSECURE = "true"
+# Disk-from-image imports require the provider to SSH into the node
+# (key: ~/.ssh/homelab via agent — `ssh-add ~/.ssh/homelab`; checked by doctor)
+PROXMOX_VE_SSH_USERNAME = "root"
+PROXMOX_VE_SSH_AGENT = "true"
 ANSIBLE_CONFIG = "{{config_root}}/ansible/ansible.cfg"
 
 [tasks.setup]
