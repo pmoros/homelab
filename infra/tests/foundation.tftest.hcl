@@ -37,6 +37,16 @@ run "guest_outputs_wire_static_ips" {
     condition     = output.guests["example-vm"].user == var.admin_username
     error_message = "VM guests must be reached as the cloud-init admin user"
   }
+
+  assert {
+    condition     = output.guests["docker-vm"].ip == "192.168.128.62"
+    error_message = "docker-vm inventory IP must match its configured CIDR"
+  }
+
+  assert {
+    condition     = contains(output.guests["docker-vm"].groups, "docker")
+    error_message = "docker-vm must be in the docker inventory group (drives the docker_host/portainer plays)"
+  }
 }
 
 run "images_download_with_correct_content_types" {

@@ -50,6 +50,17 @@ variable "example_vm_ipv4_cidr" {
   }
 }
 
+variable "docker_vm_ipv4_cidr" {
+  description = "Static address for the docker host VM"
+  type        = string
+  default     = "192.168.128.62/24"
+
+  validation {
+    condition     = can(cidrhost(var.docker_vm_ipv4_cidr, 0))
+    error_message = "docker_vm_ipv4_cidr must be a valid CIDR, e.g. 192.168.128.62/24."
+  }
+}
+
 variable "example_lxc_ipv4_cidr" {
   description = "Static address for the example LXC container"
   type        = string

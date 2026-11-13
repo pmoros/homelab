@@ -2,12 +2,34 @@
 - name: Proxmox host hygiene
   hosts: pve
   vars:
+    pve_gateway: 192.168.128.1
+    pve_nameserver: 192.168.128.1
+    pve_search_domain: home
     pve_enterprise_repo_files:
       - /etc/apt/sources.list.d/pve-enterprise.list
       - /etc/apt/sources.list.d/pve-enterprise.sources
       - /etc/apt/sources.list.d/ceph.list
       - /etc/apt/sources.list.d/ceph.sources
   tasks:
+    # The host shipped with gateway/DNS from a previous network (192.168.0.1),
+    # which silently broke outbound traffic. Keep both pinned to this LAN.
+    - name: Pin default gateway on vmbr0
+      ansible.builtin.lineinfile:
+        path: /etc/network/interfaces
+        regexp: '^(\s*)gateway\s+.*$'
+        line: "\tgateway {{ pve_gateway }}"
+      notify: Reload network config
+
+    - name: Pin DNS resolver
+      ansible.builtin.copy:
+        dest: /etc/resolv.conf
+        content: |
+          search {{ pve_search_domain }}
+          nameserver {{ pve_nameserver }}
+        owner: root
+        group: root
+        mode: "0644"
+
     - name: Remove enterprise repositories (no subscription)
       ansible.builtin.file:
         path: "{{ item }}"
@@ -40,3 +62,7 @@
     - name: Update apt cache
       ansible.builtin.apt:
         update_cache: true
+
+    - name: Reload network config
+      ansible.builtin.command: ifreload -a
+      changed_when: true

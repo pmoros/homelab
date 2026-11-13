@@ -4,3 +4,15 @@
   become: true
   roles:
     - baseline
+
+- name: Docker hosts
+  hosts: docker
+  become: true
+  pre_tasks:
+    # The baseline play's sshd-restart handler can race our first connection.
+    - name: Wait for ssh to settle
+      ansible.builtin.wait_for_connection:
+        timeout: 60
+  roles:
+    - docker_host
+    - portainer

@@ -25,6 +25,15 @@ for name, g in sorted(guests.items()):
         f"      ansible_user: {g['user']}",
         f"      guest_type: {g['type']}",
     ]
+
+groups = {}
+for name, g in sorted(guests.items()):
+    for grp in g.get("groups", []):
+        groups.setdefault(grp, []).append(name)
+for grp, members in sorted(groups.items()):
+    lines += [f"{grp}:", "  hosts:"]
+    lines += [f"    {m}:" for m in members]
+
 print("\n".join(lines))
 PY
 

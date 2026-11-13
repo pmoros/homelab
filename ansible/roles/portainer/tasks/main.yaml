@@ -1,0 +1,16 @@
+---
+- name: Create Portainer data volume
+  community.docker.docker_volume:
+    name: portainer_data
+
+- name: Run Portainer CE
+  community.docker.docker_container:
+    name: portainer
+    image: "{{ portainer_image }}"
+    restart_policy: always
+    published_ports:
+      - "{{ portainer_https_port }}:9443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - portainer_data:/data
+    state: started

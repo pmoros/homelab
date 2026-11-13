@@ -34,6 +34,24 @@ module "example_vm" {
   ssh_public_keys = var.admin_ssh_public_keys
 }
 
+module "docker_vm" {
+  source = "./modules/vm"
+
+  name            = "docker-vm"
+  vm_id           = 1001
+  node_name       = var.node_name
+  datastore_id    = var.datastore_id
+  image_file_id   = proxmox_download_file.debian13_cloud_image.id
+  bridge          = var.bridge
+  ipv4_cidr       = var.docker_vm_ipv4_cidr
+  gateway         = var.gateway
+  username        = var.admin_username
+  ssh_public_keys = var.admin_ssh_public_keys
+  cores           = 4
+  memory_mb       = 8192
+  disk_gb         = 60
+}
+
 module "example_lxc" {
   source = "./modules/lxc"
 

@@ -76,8 +76,18 @@ the baseline defaults, re-apply + re-converge.
   `PROXMOX_VE_SSH_USERNAME/AGENT` are set in `mise.toml`, and the `homelab`
   key must be loaded (`ssh-add ~/.ssh/homelab`; verified by doctor).
 
-## TLS note
+## TLS
 
-The provider trusts the self-signed PVE cert (`PROXMOX_VE_INSECURE=true` in
-`mise.toml`). Acceptable on a trusted LAN; the clean fix later is a proper CA
-or ACME cert on PVE, then flip the flag.
+PVE serves a certificate issued by the repo's own CA (`pki/ca.crt`; private
+key sops-encrypted in `secrets/pki.sops.yaml`). Renew with
+`scripts/issue-pve-cert.sh` before the 820-day validity runs out.
+
+Trust on a new machine comes in two parts:
+
+1. curl / python / ansible: automatic — `mise.toml` points `CURL_CA_BUNDLE`,
+   `REQUESTS_CA_BUNDLE` and `SSL_CERT_FILE` at the committed
+   `pki/ca-bundle.crt` (Mozilla roots + homelab CA).
+2. OpenTofu (Go uses the macOS system verifier and ignores `SSL_CERT_FILE`):
+   one-time sudo step —
+   `sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain pki/ca.crt`
+   (on Linux instead: copy `pki/ca.crt` to `/usr/local/share/ca-certificates/` + `update-ca-certificates`).

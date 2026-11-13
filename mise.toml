@@ -21,8 +21,11 @@ uv = "latest"
 PROXMOX_VE_ENDPOINT = "https://192.168.128.16:8006/"
 # Same age key path on every OS (macOS sops would otherwise look in ~/Library)
 SOPS_AGE_KEY_FILE = "{{env.HOME}}/.config/sops/age/keys.txt"
-# Self-signed PVE certificate; see docs/bootstrap.md for the TLS note.
-PROXMOX_VE_INSECURE = "true"
+# PVE serves a cert from the repo CA (pki/ca.crt, issued by scripts/issue-pve-cert.sh).
+# Tools trust it via this bundle (Mozilla roots + homelab CA) — no system keychain edits.
+SSL_CERT_FILE = "{{config_root}}/pki/ca-bundle.crt"
+CURL_CA_BUNDLE = "{{config_root}}/pki/ca-bundle.crt"
+REQUESTS_CA_BUNDLE = "{{config_root}}/pki/ca-bundle.crt"
 # Disk-from-image imports require the provider to SSH into the node
 # (key: ~/.ssh/homelab via agent — `ssh-add ~/.ssh/homelab`; checked by doctor)
 PROXMOX_VE_SSH_USERNAME = "root"
