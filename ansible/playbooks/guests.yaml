@@ -16,3 +16,13 @@
   roles:
     - docker_host
     - portainer
+
+- name: GPU passthrough guests
+  hosts: gpu
+  become: true
+  pre_tasks:
+    - name: Wait for ssh to settle
+      ansible.builtin.wait_for_connection:
+        timeout: 60
+  roles:
+    - nvidia_gpu

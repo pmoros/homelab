@@ -1,23 +1,33 @@
 output "guests" {
-  description = "Guest map consumed by scripts/gen-inventory.sh to build the ansible inventory"
+  description = "Guest map consumed by scripts/gen-inventory.sh to build the ansible inventory (Linux guests only)"
   value = {
-    (module.example_vm.name) = {
-      ip     = module.example_vm.ipv4_address
+    (module.ubuntu_gpu.name) = {
+      ip     = module.ubuntu_gpu.ipv4_address
+      user   = var.admin_username
+      type   = "vm"
+      groups = ["gpu"]
+    }
+    (module.ubuntu_server.name) = {
+      ip     = module.ubuntu_server.ipv4_address
       user   = var.admin_username
       type   = "vm"
       groups = []
     }
-    (module.docker_vm.name) = {
-      ip     = module.docker_vm.ipv4_address
-      user   = var.admin_username
-      type   = "vm"
-      groups = ["docker"]
-    }
-    (module.example_lxc.name) = {
-      ip     = module.example_lxc.ipv4_address
-      user   = "root" # LXC cloud-init only injects root keys; baseline role adds the admin user
-      type   = "lxc"
-      groups = []
-    }
+  }
+}
+
+output "memory_budget_mb" {
+  description = "Worst-case set of concurrently running guests (one GPU VM plus both test VMs) against host memory"
+  value = {
+    guests       = local.worst_case_memory_mb
+    host_reserve = var.host_memory_mb - local.worst_case_memory_mb
+  }
+}
+
+output "disk_budget_gb" {
+  description = "Virtual disks allocated from the guest datastore against its capacity"
+  value = {
+    allocated = local.allocated_disk_gb
+    free      = var.datastore_capacity_gb - local.allocated_disk_gb
   }
 }

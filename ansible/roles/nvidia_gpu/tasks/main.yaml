@@ -1,0 +1,29 @@
+---
+# In-guest side of GPU passthrough: the NVIDIA driver Ubuntu recommends for
+# the card it sees. Runs only on guests in the `gpu` inventory group.
+- name: Install ubuntu-drivers
+  ansible.builtin.apt:
+    name: ubuntu-drivers-common
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Install the recommended NVIDIA driver
+  ansible.builtin.command: ubuntu-drivers install
+  args:
+    creates: /usr/bin/nvidia-smi
+  notify: Reboot to load the NVIDIA driver
+
+- name: Load the driver before verifying it
+  ansible.builtin.meta: flush_handlers
+
+- name: Verify the GPU is usable
+  ansible.builtin.command: nvidia-smi --query-gpu=name --format=csv,noheader
+  register: nvidia_gpu_name
+  changed_when: false
+
+# Used by the acceptance scenarios as a CUDA smoke test and GPU load.
+- name: Install GPU benchmark tool
+  ansible.builtin.apt:
+    name: hashcat
+    state: present

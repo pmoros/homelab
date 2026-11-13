@@ -39,6 +39,15 @@ variable "gateway" {
   type = string
 }
 
+variable "nameserver" {
+  type = string
+}
+
+variable "snippets_datastore_id" {
+  description = "Datastore holding the cloud-init network snippet (must allow snippets content)"
+  type        = string
+}
+
 variable "username" {
   description = "Admin user created via cloud-init"
   type        = string
@@ -66,4 +75,33 @@ variable "memory_mb" {
 variable "disk_gb" {
   type    = number
   default = 20
+}
+
+variable "firmware" {
+  description = "seabios, or ovmf (UEFI) — required together with machine q35 for PCIe passthrough"
+  type        = string
+  default     = "seabios"
+
+  validation {
+    condition     = contains(["seabios", "ovmf"], var.firmware)
+    error_message = "firmware must be seabios or ovmf."
+  }
+}
+
+variable "machine" {
+  description = "QEMU machine type; null keeps the Proxmox default (i440fx)"
+  type        = string
+  default     = null
+}
+
+variable "pci_mappings" {
+  description = "Names of cluster PCI resource mappings passed through to this VM"
+  type        = list(string)
+  default     = []
+}
+
+variable "on_boot" {
+  description = "Start the VM when the host boots"
+  type        = bool
+  default     = true
 }
