@@ -1,0 +1,83 @@
+---
+title: "Operations"
+description: "Running the stack on the server: first deploy, day to day, updates, backups, troubleshooting."
+weight: 5
+---
+
+Everything is in `stacks/workhub/` of the homelab repo and driven by mise
+tasks from the repo root, like the rest of the homelab.
+
+## First deploy
+
+```sh
+cd ~/repos/homelab                   # main, read-only reference checkout
+mise run workhub-env                 # .env: LAN IP, tailnet name, fresh passwords (mode 600)
+mise run workhub-up                  # build docs, start 4 containers, tailscale serve on 8445-8448
+mise run workhub-s3-init             # Garage layout, buckets sessions/drive/backups, operator key
+# phone captures → git every 10 min
+systemctl --user link ~/repos/homelab/stacks/workhub/systemd/workhub-sync.{service,timer}
+systemctl --user enable --now workhub-sync.timer
+sudo loginctl enable-linger "$USER"
+```
+
+Requirements: you're in the `docker` group, Tailscale is up with
+`--operator=$USER` (needed for `tailscale serve`), and HTTPS certificates are
+enabled for the tailnet.
+
+## Tasks
+
+| Task | Does |
+|---|---|
+| `mise run workhub-up` | `docker compose up -d --build` + `serve.sh up` |
+| `mise run workhub-down` | `serve.sh down` + `docker compose down` (data is kept) |
+| `mise run workhub-logs -- <svc>` | follow logs |
+| `mise run workhub-session -- attach\|links\|detach\|list <id>` | session buckets and links |
+| `mise run workhub-sync` | sync phone captures now |
+| `mise run workhub-s3-init` | idempotent Garage bootstrap |
+
+## Network
+
+| Port | Service | Published on | Tailnet |
+|---|---|---|---|
+| 8445 | notes | `127.0.0.1`, `{{< param lanip >}}` | `https://{{< host >}}:8445` |
+| 8446 | files | same | `:8446` |
+| 8447 | s3 | same | `:8447` |
+| 8448 | docs | same | `:8448` |
+
+8443/8444 belong to jarvis. Nothing binds `0.0.0.0`, and nothing is reachable
+from the internet: no router ports, no Funnel.
+
+## Updating
+
+Bump the pinned tag in `compose.yaml` on a branch → PR → merge →
+`git pull && mise run workhub-up` on the host.
+
+## Backups
+
+| What | Where | How |
+|---|---|---|
+| Notes, small session files | `~/repos/work-sessions` | already in git (sync timer) |
+| S3 objects and metadata | `~/.local/share/workhub/garage` | copy while stopped, or replicate to a NAS/cloud bucket with rclone |
+| FileBrowser users and shares | `~/.local/share/workhub/filebrowser` | copy |
+| Drive | `~/drive` | plain files: rsync/restic |
+| Secrets | `stacks/workhub/.env` | in 1Password "homelab workhub" |
+
+## Troubleshooting
+
+| Symptom | Check |
+|---|---|
+| Tailscale URL doesn't load | `tailscale serve status`; `bin/serve.sh up`; is the phone's Tailscale on? |
+| LAN URL doesn't load | `docker compose ps`; did the LAN IP change? Update `LAN_IP` in `.env`, then `workhub-up` |
+| Phone edits not on the Mac | `journalctl --user -u workhub-sync`: rebase conflict or secret scan failure stop the push |
+| "file > 10 MB" in sync log | move it to the session bucket (`ws-s3`) or `drive/` |
+| S3 `AccessDenied` from an agent | it's using a bucket other than its own, or the session isn't attached |
+| notes shows a stale page | pull to refresh. SilverBullet watches the disk and picks up changes within seconds |
+
+## Where it runs
+
+It runs on **ubuntu-gpu** for now. That VM is off while Windows11 has the
+GPU, and workhub is down with it. The target is an always-on LXC on trinity,
+which first needs data storage (the guest pool has about 13 GB free). To move:
+`workhub-down`, copy `~/.local/share/workhub`, `~/drive` and the work-sessions
+checkout, run `workhub-env` on the new host, then `workhub-up`. The tailnet
+name changes to the new host's, so update the home-screen links.

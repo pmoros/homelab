@@ -1,5 +1,5 @@
 # FileBrowser Quantum 2.0.x. Schema: frontend/public/config.generated.yaml in
-# gtsteffaniak/filebrowser at the pinned tag.
+# gtsteffaniak/filebrowser at the pinned tag (v2.0.2-stable) — keys move between releases.
 server:
   cacheDir: /home/filebrowser/data/tmp
   sources:
@@ -21,15 +21,14 @@ server:
         defaultEnabled: true
 http:
   port: 80
-  # Tailscale Serve is the only thing in front of this (same network
-  # namespace); without this every client looks like 127.0.0.1 and one bad
-  # password would lock everyone out.
+  # Tailscale Serve proxies from 127.0.0.1: without this every tailnet client
+  # looks like the same address and one bad password locks everyone out.
   trustProxyHeaders: true
 auth:
   tokenExpirationHours: 720 # the phone stays signed in for 30 days
+  adminUsername: pmoros # password: FILEBROWSER_ADMIN_PASSWORD in .env
   methods:
     password:
       enabled: true
-      adminUsername: pmoros
       minLength: 12
       signup: false

@@ -1,0 +1,14 @@
+{{ define "main" }}
+<article>
+  <h1>{{ .Title }}</h1>
+  {{ with .Description }}<p class="lede">{{ . }}</p>{{ end }}
+  {{ .Content }}
+  {{ if and (not .IsHome) .RegularPages }}
+  <ul class="cards">
+    {{ range .RegularPages.ByWeight }}
+    <li><a href="{{ .RelPermalink }}"><strong>{{ .Title }}</strong><span>{{ .Description }}</span></a></li>
+    {{ end }}
+  </ul>
+  {{ end }}
+</article>
+{{ end }}

@@ -1,0 +1,10 @@
+{{- /* {{< url notes >}} → tailnet HTTPS link; {{< url notes lan >}} → LAN link; optional 3rd arg: path */ -}}
+{{- $svc := .Get 0 -}}
+{{- $kind := .Get 1 | default "ts" -}}
+{{- $path := .Get 2 | default "" -}}
+{{- $port := index site.Params (printf "%sport" $svc) -}}
+{{- $u := printf "https://%s:%v%s" site.Params.tshost $port $path -}}
+{{- if eq $kind "lan" }}{{ $u = printf "http://%s:%v%s" site.Params.lanip $port $path }}{{ end -}}
+{{- if eq $kind "raw" }}{{ $u = printf "https://%s:%v%s" site.Params.tshost $port $path }}{{ $u }}{{ else -}}
+<a href="{{ $u }}"><code>{{ $u }}</code></a>
+{{- end -}}

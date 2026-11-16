@@ -8,7 +8,7 @@ CAPACITY="${GARAGE_CAPACITY:-200G}" # what Garage may use, not a reservation
 read -ra BUCKETS <<<"${GARAGE_BUCKETS:-sessions drive backups}"
 KEY_NAME="${GARAGE_KEY_NAME:-workhub}"
 
-g() { docker compose exec -T s3 /garage "$@"; }
+g() { docker compose exec -T -e RUST_LOG=warn s3 /garage "$@"; }
 
 if g status | grep -q 'NO ROLE ASSIGNED'; then
   node="$(g node id -q | cut -d@ -f1)"
@@ -17,7 +17,7 @@ if g status | grep -q 'NO ROLE ASSIGNED'; then
 fi
 
 for b in "${BUCKETS[@]}"; do
-  g bucket info "$b" >/dev/null 2>&1 || g bucket create "$b"
+  g bucket info "$b" >/dev/null 2>&1 || g bucket create "$b" >/dev/null
 done
 
 g key info "$KEY_NAME" >/dev/null 2>&1 || g key create "$KEY_NAME" >/dev/null

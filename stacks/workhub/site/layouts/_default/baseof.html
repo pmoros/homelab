@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ if not .IsHome }}{{ .Title }} · {{ end }}{{ site.Title }}</title>
+  <link rel="stylesheet" href="{{ "style.css" | relURL }}">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="{{ "/" | relURL }}">workhub</a>
+    <span class="host">{{ site.Params.tshost }}</span>
+  </header>
+  <div class="wrap">
+    <nav class="side">
+      {{ $current := . }}
+      <ul>
+      {{ range site.Menus.main }}
+        {{ $p := .Page }}
+        <li class="{{ if $current.IsMenuCurrent "main" . }}on{{ end }}"><a href="{{ .URL }}">{{ .Name }}</a>
+        {{ with $p }}{{ if and .IsSection (gt (len .RegularPages) 0) }}
+          <ul>{{ range .RegularPages.ByWeight }}<li class="{{ if eq . $current }}on{{ end }}"><a href="{{ .RelPermalink }}">{{ .LinkTitle }}</a></li>{{ end }}</ul>
+        {{ end }}{{ end }}
+        </li>
+      {{ end }}
+      </ul>
+    </nav>
+    <main>
+      {{ block "main" . }}{{ end }}
+    </main>
+  </div>
+</body>
+</html>
