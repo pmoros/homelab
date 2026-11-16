@@ -1,0 +1,7 @@
+[Unit]
+Description=Commit and push phone captures in work-sessions
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/repos/homelab/stacks/workhub/bin/sync-work-sessions.sh

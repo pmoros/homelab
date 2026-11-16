@@ -1,0 +1,35 @@
+# FileBrowser Quantum 2.0.x. Schema: frontend/public/config.generated.yaml in
+# gtsteffaniak/filebrowser at the pinned tag.
+server:
+  cacheDir: /home/filebrowser/data/tmp
+  sources:
+    - path: /srv/work-sessions
+      name: work-sessions
+      config:
+        defaultEnabled: true
+        rules:
+          # Shown, but not indexed for search: git internals and checkouts are
+          # large and churn constantly.
+          - folderName: .git
+            viewable: true
+          - folderName: node_modules
+          - folderName: worktrees
+            viewable: true
+    - path: /srv/drive
+      name: drive
+      config:
+        defaultEnabled: true
+http:
+  port: 80
+  # Tailscale Serve is the only thing in front of this (same network
+  # namespace); without this every client looks like 127.0.0.1 and one bad
+  # password would lock everyone out.
+  trustProxyHeaders: true
+auth:
+  tokenExpirationHours: 720 # the phone stays signed in for 30 days
+  methods:
+    password:
+      enabled: true
+      adminUsername: pmoros
+      minLength: 12
+      signup: false

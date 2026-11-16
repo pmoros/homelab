@@ -1,0 +1,111 @@
+# workhub: phone-reachable files, S3 and notes over the tailnet.
+# Usage guide: README.md. Secrets/paths: .env (from bin/init-env.sh, never committed).
+#
+# Each app sits behind its own Tailscale sidecar, so it gets its own tailnet
+# name with a real HTTPS cert (https://notes.<tailnet>.ts.net) and publishes
+# no port on the LAN. The app shares the sidecar's network namespace, which is
+# why only the sidecars carry hostnames.
+
+x-tailscale: &tailscale
+  image: tailscale/tailscale:v1.104.7
+  restart: unless-stopped
+  environment: &ts-env
+    TS_AUTHKEY: ${TS_AUTHKEY:?run bin/init-env.sh}
+    TS_STATE_DIR: /var/lib/tailscale
+    TS_USERSPACE: "true" # no /dev/net/tun or NET_ADMIN needed
+    TS_EXTRA_ARGS: --advertise-tags=tag:server
+    TS_ACCEPT_DNS: "false"
+
+services:
+  # --- notes: SilverBullet over the work-sessions repo -----------------------
+  ts-notes:
+    <<: *tailscale
+    hostname: notes
+    environment:
+      <<: *ts-env
+      TS_HOSTNAME: notes
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - ${WORKHUB_DATA}/tailscale/notes:/var/lib/tailscale
+      - ./ts/notes.json:/config/serve.json:ro
+
+  notes:
+    image: zefhemel/silverbullet:2.12.1
+    restart: unless-stopped
+    network_mode: service:ts-notes
+    depends_on: [ts-notes]
+    environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      SB_USER: ${SB_USER:?run bin/init-env.sh}
+      SB_NAME: work-sessions
+      SB_INDEX_PAGE: README
+      SB_SHELL_BACKEND: "off" # on by default: lets any signed-in page run commands on the host
+      # Keep git checkouts, scratch and machine state out of the editor (and
+      # out of the phone's offline copy). JSON under work/ is only ever
+      # written by define-work-item.sh, so hide it too.
+      SB_SPACE_IGNORE: |
+        sessions/*/worktrees/
+        sessions/*/workspaces/
+        sessions/*/tmp/
+        _legacy-sessions/
+        work/*.json
+        work/items/
+        node_modules/
+        .git/
+    volumes:
+      - ${WORK_SESSIONS_DIR}:/space
+
+  # --- files: FileBrowser Quantum over work-sessions + a plain drive ---------
+  ts-files:
+    <<: *tailscale
+    hostname: files
+    environment:
+      <<: *ts-env
+      TS_HOSTNAME: files
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - ${WORKHUB_DATA}/tailscale/files:/var/lib/tailscale
+      - ./ts/files.json:/config/serve.json:ro
+
+  files:
+    image: gtstef/filebrowser:2.0.2-stable
+    restart: unless-stopped
+    network_mode: service:ts-files
+    depends_on: [ts-files]
+    user: "${PUID:-1000}:${PGID:-1000}"
+    environment:
+      FILEBROWSER_ADMIN_PASSWORD: ${FILEBROWSER_ADMIN_PASSWORD:?run bin/init-env.sh}
+      FILEBROWSER_CONFIG: /home/filebrowser/config.yaml
+      FILEBROWSER_DATABASE_PATH: /home/filebrowser/data/database.sqlite
+    volumes:
+      - ./filebrowser/config.yaml:/home/filebrowser/config.yaml:ro
+      - ${WORKHUB_DATA}/filebrowser:/home/filebrowser/data
+      - ${WORK_SESSIONS_DIR}:/srv/work-sessions
+      - ${DRIVE_DIR}:/srv/drive
+
+  # --- s3: Garage, single node ------------------------------------------------
+  ts-s3:
+    <<: *tailscale
+    hostname: s3
+    environment:
+      <<: *ts-env
+      TS_HOSTNAME: s3
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - ${WORKHUB_DATA}/tailscale/s3:/var/lib/tailscale
+      - ./ts/s3.json:/config/serve.json:ro
+
+  s3:
+    image: dxflrs/garage:v2.5.0
+    restart: unless-stopped
+    network_mode: service:ts-s3
+    depends_on: [ts-s3]
+    user: "${PUID:-1000}:${PGID:-1000}"
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?run bin/init-env.sh}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:?run bin/init-env.sh}
+    volumes:
+      - ./garage.toml:/etc/garage.toml:ro
+      - ${WORKHUB_DATA}/garage/meta:/var/lib/garage/meta
+      - ${GARAGE_DATA_DIR:-${WORKHUB_DATA}/garage/data}:/var/lib/garage/data
