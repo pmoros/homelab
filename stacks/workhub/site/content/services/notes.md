@@ -33,6 +33,19 @@ edit it.
 - `sessions/<id>/journal/YYYY-MM-DD`: a day log. Opening a page that doesn't
   exist yet creates it.
 
+## Examples
+
+| You want to… | Do this |
+|---|---|
+| Capture an idea for later | `work/INBOX`: add one line at the top |
+| Give a running session new context | `sessions/<id>/journal/<today>`: write it, then tell the agent "read today's journal" |
+| Change acceptance criteria | `sessions/<id>/SPEC`: edit the Given/When/Then |
+| See where a session is | `sessions/<id>/TASKS` and `PLAN` |
+| Hand over an error message | Paste it into the journal in a fenced block. Text beats a screenshot because the agent can search it |
+| Point the agent at an upload | One journal line: "see `files/IMG_2231.png`" or "`ws:inputs/dump.tar`" |
+
+Files and binaries go in [files](../files/) or [s3](../s3/). See [Which tool when](../choosing/).
+
 ## Settings that matter
 
 - `SB_SHELL_BACKEND=off`: SilverBullet can run shell commands on the server.

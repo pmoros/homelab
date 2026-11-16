@@ -17,6 +17,20 @@ Uploads from the phone go through **Upload** in the folder you're in.
 Thumbnails and previews work for photos, PDFs and video. Session worktrees can
 be browsed and viewed, but they aren't indexed for search.
 
+## Examples
+
+| You want to… | Do this |
+|---|---|
+| Give a session a screenshot | Open the session's upload link (`sessions/<id>/files/`), tap **Upload**, then tell the agent the file name |
+| Read what the agent produced | Open `sessions/<id>/files/` or `docs/` and tap the file to preview it |
+| Look at code the agent changed | Browse `sessions/<id>/worktrees/<repo>/` (view only) |
+| Move a file from the phone to the Mac without git | Upload it to `drive/inbox/`, then download it from the same URL on the Mac |
+| Grab a whole folder | Select it, then **Download**, which gives an archive |
+| Find a file you uploaded last week | Search (top bar). It covers `drive` and session folders, but not worktrees |
+
+For anything over 10 MB that belongs to a session, use [s3](../s3/) instead.
+See also [Which tool when](../choosing/).
+
 ## Sharing
 
 **Share** on a file or folder creates a link. The link only works for devices

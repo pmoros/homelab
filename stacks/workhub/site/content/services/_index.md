@@ -14,3 +14,5 @@ serve` adds HTTPS on the same port number for the tailnet.
 | files | `gtstef/filebrowser:2.0.2-stable` | 8446 | `~/repos/work-sessions`, `~/drive`; users/shares in `~/.local/share/workhub/filebrowser` |
 | s3 | `dxflrs/garage:v2.5.0` | 8447 | `~/.local/share/workhub/garage/{meta,data}` |
 | docs | built from `site/` (Hugo 0.165 → nginx 1.30) | 8448 | none, built into the image |
+
+Not sure which one to use? Start with [Which tool when](choosing/).
