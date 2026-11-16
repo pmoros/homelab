@@ -1,0 +1,86 @@
+# workhub: notes, files, S3 and the ops docs for the homelab, reachable only
+# from the home LAN and over this host's existing Tailscale connection.
+# Docs: the `docs` service (site/), README.md. Settings/secrets: .env (bin/init-env.sh).
+#
+# Every port is published on two addresses only:
+#   127.0.0.1  → `tailscale serve` adds tailnet-only HTTPS on the same port (bin/serve.sh)
+#   LAN_IP     → plain HTTP for devices on the home network
+# Nothing listens on 0.0.0.0, so no other interface (docker, k3s, …) gets a way in.
+
+x-defaults: &defaults
+  restart: unless-stopped
+
+services:
+  notes: # SilverBullet over the work-sessions checkout
+    <<: *defaults
+    image: zefhemel/silverbullet:2.12.1
+    ports:
+      - 127.0.0.1:${NOTES_PORT:-8445}:3000
+      - ${LAN_IP:?run bin/init-env.sh}:${NOTES_PORT:-8445}:3000
+    environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      SB_USER: ${SB_USER:?run bin/init-env.sh}
+      SB_NAME: work-sessions
+      SB_INDEX_PAGE: README
+      SB_SHELL_BACKEND: "off" # on by default: lets any signed-in page run commands on the host
+      # Out of the editor (and out of the phone's offline copy): git checkouts,
+      # scratch, machine state, and the JSON that only define-work-item.sh writes.
+      SB_SPACE_IGNORE: |
+        sessions/*/worktrees/
+        sessions/*/workspaces/
+        sessions/*/tmp/
+        _legacy-sessions/
+        work/*.json
+        work/items/
+        node_modules/
+    volumes:
+      - ${WORK_SESSIONS_DIR}:/space
+
+  files: # FileBrowser Quantum: work-sessions + a plain drive
+    <<: *defaults
+    image: gtstef/filebrowser:2.0.2-stable
+    user: "${PUID:-1000}:${PGID:-1000}"
+    ports:
+      - 127.0.0.1:${FILES_PORT:-8446}:80
+      - ${LAN_IP}:${FILES_PORT:-8446}:80
+    environment:
+      FILEBROWSER_ADMIN_PASSWORD: ${FILEBROWSER_ADMIN_PASSWORD:?run bin/init-env.sh}
+      FILEBROWSER_CONFIG: /home/filebrowser/config.yaml
+      FILEBROWSER_DATABASE_PATH: /home/filebrowser/data/database.sqlite
+    volumes:
+      - ./filebrowser/config.yaml:/home/filebrowser/config.yaml:ro
+      - ${WORKHUB_DATA}/filebrowser:/home/filebrowser/data
+      - ${WORK_SESSIONS_DIR}:/srv/work-sessions
+      - ${DRIVE_DIR}:/srv/drive
+
+  s3: # Garage, single node
+    <<: *defaults
+    image: dxflrs/garage:v2.5.0
+    user: "${PUID:-1000}:${PGID:-1000}"
+    ports:
+      - 127.0.0.1:${S3_PORT:-8447}:3900
+      - ${LAN_IP}:${S3_PORT:-8447}:3900
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?run bin/init-env.sh}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:?run bin/init-env.sh}
+    volumes:
+      - ./garage.toml:/etc/garage.toml:ro
+      - ${WORKHUB_DATA}/garage/meta:/var/lib/garage/meta
+      - ${GARAGE_DATA_DIR:-${WORKHUB_DATA}/garage/data}:/var/lib/garage/data
+
+  docs: # Hugo-built operations site for this stack (site/)
+    <<: *defaults
+    build:
+      context: ./site
+      args:
+        TS_HOST: ${TS_HOST:?run bin/init-env.sh}
+        LAN_IP: ${LAN_IP}
+        NOTES_PORT: ${NOTES_PORT:-8445}
+        FILES_PORT: ${FILES_PORT:-8446}
+        S3_PORT: ${S3_PORT:-8447}
+        DOCS_PORT: ${DOCS_PORT:-8448}
+    image: workhub-docs:local
+    ports:
+      - 127.0.0.1:${DOCS_PORT:-8448}:8080
+      - ${LAN_IP}:${DOCS_PORT:-8448}:8080

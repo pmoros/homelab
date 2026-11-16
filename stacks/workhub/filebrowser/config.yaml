@@ -1,0 +1,34 @@
+# FileBrowser Quantum 2.0.x. Schema: frontend/public/config.generated.yaml in
+# gtsteffaniak/filebrowser at the pinned tag (v2.0.2-stable) — keys move between releases.
+server:
+  cacheDir: /home/filebrowser/data/tmp
+  sources:
+    - path: /srv/work-sessions
+      name: work-sessions
+      config:
+        defaultEnabled: true
+        rules:
+          # Shown, but not indexed for search: git internals and checkouts are
+          # large and churn constantly.
+          - folderName: .git
+            viewable: true
+          - folderName: node_modules
+          - folderName: worktrees
+            viewable: true
+    - path: /srv/drive
+      name: drive
+      config:
+        defaultEnabled: true
+http:
+  port: 80
+  # Tailscale Serve proxies from 127.0.0.1: without this every tailnet client
+  # looks like the same address and one bad password locks everyone out.
+  trustProxyHeaders: true
+auth:
+  tokenExpirationHours: 720 # the phone stays signed in for 30 days
+  adminUsername: pmoros # password: FILEBROWSER_ADMIN_PASSWORD in .env
+  methods:
+    password:
+      enabled: true
+      minLength: 12
+      signup: false

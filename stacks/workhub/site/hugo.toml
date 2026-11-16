@@ -1,0 +1,40 @@
+baseURL = "/"
+relativeURLs = true
+title = "workhub"
+locale = "en"
+disableKinds = ["taxonomy", "term", "RSS", "sitemap"]
+enableGitInfo = false
+
+[params]
+  description = "Operations docs for the homelab workhub stack"
+  # Overridden at build time from .env (see Dockerfile); these are fallbacks.
+  tshost = "ubuntu-gpu.tailc9b6f9.ts.net"
+  lanip = "192.168.128.70"
+  notesport = "8445"
+  filesport = "8446"
+  s3port = "8447"
+  docsport = "8448"
+
+[markup.goldmark.renderer]
+  unsafe = true
+
+[[menus.main]]
+  name = "Overview"
+  pageRef = "/"
+  weight = 1
+[[menus.main]]
+  name = "Phone quickstart"
+  pageRef = "/quickstart"
+  weight = 2
+[[menus.main]]
+  name = "Services"
+  pageRef = "/services"
+  weight = 3
+[[menus.main]]
+  name = "Agentic SDLC"
+  pageRef = "/agentic-sdlc"
+  weight = 4
+[[menus.main]]
+  name = "Operations"
+  pageRef = "/operations"
+  weight = 5

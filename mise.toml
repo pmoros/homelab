@@ -119,6 +119,37 @@ run = "/Applications/Moonlight.app/Contents/MacOS/Moonlight stream 192.168.128.7
 description = "Stream the Win-testing desktop with Moonlight"
 run = "/Applications/Moonlight.app/Contents/MacOS/Moonlight stream 192.168.128.73 Desktop"
 
+[tasks.workhub-env]
+description = "workhub: write stacks/workhub/.env (host paths, LAN IP, tailnet name, fresh secrets)"
+run = "stacks/workhub/bin/init-env.sh"
+
+[tasks.workhub-up]
+description = "workhub: build + start notes/files/s3/docs, tailnet HTTPS via tailscale serve"
+dir = "{{config_root}}/stacks/workhub"
+run = ["docker compose up -d --build --remove-orphans", "bin/serve.sh up", "docker compose ps"]
+
+[tasks.workhub-down]
+description = "workhub: stop the stack and its tailscale serve ports (data is kept)"
+dir = "{{config_root}}/stacks/workhub"
+run = ["bin/serve.sh down", "docker compose down"]
+
+[tasks.workhub-logs]
+description = "workhub: follow logs (narrow with -- <service>)"
+dir = "{{config_root}}/stacks/workhub"
+run = "docker compose logs -f --tail=100"
+
+[tasks.workhub-s3-init]
+description = "workhub: one-time Garage layout, shared buckets and the operator key"
+run = "stacks/workhub/bin/garage-init.sh"
+
+[tasks.workhub-session]
+description = "workhub: per-session bucket/key and phone links (-- attach|links|detach|list <session-id>)"
+run = "stacks/workhub/bin/workhub-session.sh"
+
+[tasks.workhub-sync]
+description = "workhub: commit (one per session) + push phone captures in work-sessions now"
+run = "stacks/workhub/bin/sync-work-sessions.sh"
+
 [tasks.ci]
 description = "Everything CI runs (no Proxmox access needed)"
 run = ["mise run lint", "mise run test"]

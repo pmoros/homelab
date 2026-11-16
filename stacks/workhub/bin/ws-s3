@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# `aws s3` against this session's workhub bucket, with this session's key only.
+# Reads WORKHUB_S3_* from the environment (the session .env, loaded into the
+# session's tmux env) and never touches AWS_PROFILE or ~/.aws.
+#
+# `ws:<path>` means <path> inside the session bucket; everything else is passed
+# through unchanged (local paths, flags, explicit s3:// URLs).
+#   ws-s3 ls                         → list the session bucket
+#   ws-s3 ls ws:videos/              → list a prefix
+#   ws-s3 cp ./out.mp4 ws:videos/    → upload
+#   ws-s3 cp ws:inputs/brief.pdf .   → download
+#   ws-s3 sync ./dist ws:site/       → any aws s3 subcommand
+set -euo pipefail
+: "${WORKHUB_S3_BUCKET:?not in a workhub-attached session (workhub-session.sh attach <id>)}"
+[[ $# -eq 0 ]] && set -- ls
+args=()
+for a in "$@"; do
+  if [[ "$a" == ws:* ]]; then args+=("s3://$WORKHUB_S3_BUCKET/${a#ws:}"); else args+=("$a"); fi
+done
+[[ "${args[0]}" == ls && ${#args[@]} -eq 1 ]] && args+=("s3://$WORKHUB_S3_BUCKET/")
+exec env -u AWS_PROFILE -u AWS_DEFAULT_PROFILE \
+  AWS_ACCESS_KEY_ID="$WORKHUB_S3_ACCESS_KEY_ID" \
+  AWS_SECRET_ACCESS_KEY="$WORKHUB_S3_SECRET_ACCESS_KEY" \
+  AWS_DEFAULT_REGION=garage AWS_CONFIG_FILE=/dev/null AWS_SHARED_CREDENTIALS_FILE=/dev/null \
+  aws --endpoint-url "$WORKHUB_S3_ENDPOINT" s3 "${args[@]}"
