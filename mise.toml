@@ -11,6 +11,10 @@ pre-commit = "4"
 shellcheck = "0.11"
 1password = "2"
 uv = "latest"
+# The pipx:* tools below are installed with whatever Python mise has active.
+# Pin it here, or a parent config (e.g. ~/repos/work-sessions/.mise.toml pins
+# 3.12 for worktrees under it) wins, and ansible-core 2.22 needs >= 3.13.
+python = "3.13"
 "pipx:ansible-core" = "2.22"
 "pipx:ansible-lint" = "26"
 "pipx:yamllint" = "1.38"
