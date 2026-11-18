@@ -13,6 +13,8 @@ All three tools can hold "a file for a session", so the choice comes down to
 - **A file you want to look at, keep in git, or share as a link:** use **files**.
 - **Something big, binary or machine-made, or anything a script moves:** use **s3**.
 - **How the stack works:** see **docs** (this site).
+- **Telling an agent what to do, or approving it:** not workhub. Use **jarvis** or herdr mobile
+  ([Other phone services](../companions/)).
 
 ## Side by side
 

@@ -51,7 +51,7 @@ rather than a new session: `scripts/init-session.sh --reopen-item ADH-019 --goal
 
 **From the phone.** Sessions need a shell, so ask an agent:
 
-- open **herdr mobile** or the **jarvis** phone page
+- open **herdr mobile** or the [**jarvis**](../../services/companions/) phone page
   (`https://{{< host >}}:8443`, hold to talk),
 - talk to the agent running in `~/repos/agentic-sdlc`: *"start a work
   session for <goal>, targeting homelab, then attach it to workhub and give me

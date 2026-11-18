@@ -44,8 +44,15 @@ enabled for the tailnet.
 | 8447 | s3 | same | `:8447` |
 | 8448 | docs | same | `:8448` |
 
-8443/8444 belong to jarvis. Nothing binds `0.0.0.0`, and nothing is reachable
-from the internet: no router ports, no Funnel.
+Also on this host, and not part of the stack (see [Other phone services](../services/companions/)):
+
+| Port | Service | Published on | Tailnet |
+|---|---|---|---|
+| 8443 | jarvis phone page (→ `127.0.0.1:8770`) | `127.0.0.1` only | `:8443` |
+| 8444 | VS Code in the browser (→ `127.0.0.1:8000`) | `127.0.0.1` only | `:8444` |
+
+Nothing binds `0.0.0.0`, and nothing is reachable from the internet: no
+router ports, no Funnel. `tailscale serve status` lists all six.
 
 ## Updating
 
@@ -69,6 +76,7 @@ Bump the pinned tag in `compose.yaml` on a branch → PR → merge →
 | Tailscale URL doesn't load | `tailscale serve status`; `bin/serve.sh up`; is the phone's Tailscale on? |
 | LAN URL doesn't load | `docker compose ps`; did the LAN IP change? Update `LAN_IP` in `.env`, then `workhub-up` |
 | Phone edits not on the Mac | `journalctl --user -u workhub-sync`: rebase conflict or secret scan failure stop the push |
+| Sync log says "is on local/…, not main; skipping" | A session switched the shared `~/repos/work-sessions` checkout to its own branch. Captures are safe on disk and sync once it's back on `main`. Set `WORKHUB_SYNC_BRANCH` only if you really want another branch |
 | "file > 10 MB" in sync log | move it to the session bucket (`ws-s3`) or `drive/` |
 | S3 `AccessDenied` from an agent | it's using a bucket other than its own, or the session isn't attached |
 | notes shows a stale page | pull to refresh. SilverBullet watches the disk and picks up changes within seconds |
@@ -81,3 +89,6 @@ which first needs data storage (the guest pool has about 13 GB free). To move:
 `workhub-down`, copy `~/.local/share/workhub`, `~/drive` and the work-sessions
 checkout, run `workhub-env` on the new host, then `workhub-up`. The tailnet
 name changes to the new host's, so update the home-screen links.
+
+The spike that evaluates this, with options, pros and cons, characteristics
+and capacity numbers, is [pmoros/homelab#18](https://github.com/pmoros/homelab/issues/18).

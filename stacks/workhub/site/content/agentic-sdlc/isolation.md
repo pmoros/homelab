@@ -13,7 +13,7 @@ weight: 3
 | **S3** | Bucket `ws-<id>` per session. Key `ws-<id>` is allowed on that bucket and **no other**, and Garage refuses anything else. `attach` re-applies exactly that grant every time | Garage permissions |
 | **Credentials** | The session key lives only in `sessions/<id>/.env` (gitignored, mode 600) and in that session's tmux env, `cw-<id>`. Other sessions' tmux environments never get it | `.gitignore`, `session-tmux.sh`, `workhub-session.sh` |
 | **AWS vs workhub** | workhub uses `WORKHUB_S3_*` names, never `AWS_*`. `ws-s3` clears `AWS_PROFILE` and ignores `~/.aws`, so the session's AWS profile and its bucket key can't override each other | `bin/ws-s3` |
-| **Git history** | The sync commits **one commit per session** (plus one for the inbox). It only stages phone paths, skips runs when something else is already staged or a git operation is in progress, never commits files over 10 MB, and gitleaks-scans the commits it is about to push | `bin/sync-work-sessions.sh` |
+| **Git history** | The sync commits **one commit per session** (plus one for the inbox). It only stages phone paths, runs only while the shared checkout is on `main` (never commits onto or pushes a session's own branch), skips runs when something else is already staged or a git operation is in progress, never commits files over 10 MB, and gitleaks-scans the commits it is about to push | `bin/sync-work-sessions.sh` |
 | **Control plane** | notes leaves `work/*.json`, `work/items/` and every session's worktrees and tmp out of its page list, search and offline copy. Only `define-work-item.sh` (locked) writes items | `SB_SPACE_IGNORE`, the framework |
 | **Revocation** | `detach` deletes the session's key. The bucket stays readable to the operator key only | `workhub-session.sh detach` |
 
@@ -48,6 +48,12 @@ convention (paths, worktrees, the framework's rules) and by **credentials**
   out of the page list, search and the phone's offline copy, but you can still
   open a hidden file by typing its exact URL when signed in. It prevents
   accidents; it's not a permission boundary.
+- **jarvis spans all sessions.** The voice assistant on `:8443` can read and
+  answer permission prompts for every agent in herdr, whichever session it
+  belongs to. It asks for an explicit confirmation and never picks "always
+  allow", but it isn't scoped per session. Neither is VS Code in the browser
+  (`:8444`), which is a shell as `pmoros`. See
+  [Other phone services](../../services/companions/).
 - **The LAN URLs are plain HTTP.** Anyone on the home Wi-Fi could read that
   traffic. Use the Tailscale URLs.
 
