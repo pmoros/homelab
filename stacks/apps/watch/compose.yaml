@@ -12,8 +12,7 @@ services:
       BASE_URL: https://${TS_HOST:?}:${CHANGEDETECTION_PORT:-8452}
       HIDE_REFERER: "true"
       SALTED_PASS: ${CHANGEDETECTION_SALTED_PASS:?} # password from the first start (bin/init-env.sh)
-      PUID: ${PUID:-1000}
-      PGID: ${PGID:-1000}
+    # Runs as root (the image ignores PUID/PGID); its datastore is root-owned.
     volumes:
       - ${APPS_DATA}/changedetection:/datastore
     depends_on: [sockpuppetbrowser]
@@ -23,7 +22,9 @@ services:
   sockpuppetbrowser:
     image: dgtlmoon/sockpuppetbrowser:0.0.3
     restart: unless-stopped
-    cap_add: [SYS_ADMIN] # Chrome's sandbox; this container has no published port
+    # Upstream's recommended setting: Chrome's own sandbox needs SYS_ADMIN. The
+    # container has no published port and is reachable only by changedetection.
+    cap_add: [SYS_ADMIN]
     environment:
       SCREEN_WIDTH: "1920"
       SCREEN_HEIGHT: "1080"

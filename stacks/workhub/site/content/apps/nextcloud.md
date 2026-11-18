@@ -57,7 +57,8 @@ not a third place for those.
   background jobs, Collabora URLs, preview generation for HEIC/JPEG/PNG/video.
 - Nextcloud follows the scheme each request arrives with: https links on the
   tailnet (Tailscale sends `X-Forwarded-Proto`), http on the LAN. Login
-  throttling sees LAN clients as the docker gateway address.
+  throttling sees each client's real address: LAN clients directly, tailnet
+  clients through `X-Forwarded-For` from the trusted gateway.
 - Data: user files in `NEXTCLOUD_DATA_DIR` (default
   `~/.local/share/homelab-apps/nextcloud/data`, owned by www-data, uid 33).
   Point it at a bigger disk before the photo library grows.

@@ -269,20 +269,22 @@ def all_need_login(env):
 
 @then("Nextcloud, Ghostfolio and Langfuse do not allow self-signup")
 def no_signup(env):
+    # Nextcloud has no self-signup unless the registration app is installed; check it isn't.
     code, _, _ = status(env, url(env, 8449, "/index.php/apps/registration/"), *nc_auth(env))
     assert code in (404, 302, 303), f"Nextcloud registration app answers {code}"
     info = json.loads(curl(env, url(env, 8453, "/api/v1/info"), check=True).stdout)
     assert "createUserAccount" not in info.get("globalPermissions", []), info.get("globalPermissions")
     r = curl(env, url(env, 8456, "/api/auth/signup"), "-X", "POST", "-H", "Content-Type: application/json",
-             "-d", json.dumps({"name": "x", "email": f"x{uuid.uuid4().hex[:6]}@example.com", "password": "Passw0rd!Passw0rd!"}),
-             "-w", "\n%{http_code}")
-    assert not r.stdout.strip().endswith(("200", "201")), r.stdout
+             "-d", json.dumps({"name": "acceptance", "email": f"acc-{uuid.uuid4().hex[:6]}@example.com",
+                               "password": "Sup3r-Secret-Passw0rd!"}))
+    assert "Sign up is disabled" in r.stdout, r.stdout
 
 
 @then("Langflow does not log in automatically")
 def langflow_no_autologin(env):
-    code, _, _ = status(env, url(env, 8457, "/api/v1/auto_login"))
-    assert code != 200, "auto_login returned 200"
+    r = curl(env, url(env, 8457, "/api/v1/auto_login"), "-w", "\n%{http_code}")
+    body, _, code = r.stdout.rpartition("\n")
+    assert code == "403" and "disabled" in body.lower(), r.stdout
 
 
 @then("Nextcloud on the LAN address serves plain http without redirecting to https")
@@ -337,8 +339,13 @@ def photo_on_disk(env, ctx):
 
 @then("after the preview job runs a preview exists for it")
 def photo_preview(env, ctx):
-    dc("exec", "-T", "-u", "www-data", "nextcloud", "php", "occ", "preview:pre-generate", "--no-interaction")
     fid = file_id(env, f"Photos/iPhone/{ctx['photo']}")
+    # Run what the cron container's crontab runs, in that container, then look for the
+    # preview on disk *before* asking the HTTP endpoint (which would generate one on demand).
+    dc("exec", "-T", "-u", "www-data", "nextcloud-cron", "php", "/var/www/html/occ", "preview:pre-generate", "--no-interaction")
+    found = dc("exec", "-T", "nextcloud-cron", "sh", "-c",
+               f"find /var/www/html/data/appdata_*/preview -type d -name {fid} | head -1").stdout.strip()
+    assert found, f"preview job produced nothing for file {fid}"
     r = curl(env, url(env, 8449, f"/index.php/core/preview?fileId={fid}&x=256&y=256&a=1"), *nc_auth(env),
              "-o", "/dev/null", "-w", "%{http_code} %{content_type}")
     assert r.stdout.startswith("200 image/"), r.stdout
@@ -432,6 +439,8 @@ def is_pdf(ctx):
     assert ctx["pdf"].read_bytes()[:5] == b"%PDF-"
 
 
+# Needs internet: if quotes.toscrape.com is down this scenario fails for that reason
+# (the snapshot then says so via last_error).
 # A public page whose text exists only after JavaScript runs (the raw HTML has
 # the quotes in a JS array, not in the markup). changedetection refuses private
 # addresses by default (SSRF protection), and that stays on.
@@ -475,6 +484,7 @@ def garage(*args):
 
 @when("a trace is ingested through the Langfuse API with the initial project's keys")
 def ingest(env, ctx):
+    ctx["objects_before"] = garage_objects()
     ctx["trace"] = trace = uuid.uuid4().hex
     batch = {"batch": [{"id": uuid.uuid4().hex, "type": "trace-create",
                         "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime()),
@@ -495,11 +505,20 @@ def trace_back(env, ctx):
     raise AssertionError(f"trace {ctx['trace']} not readable (last {code})")
 
 
-@then("event objects appear in Garage bucket langfuse")
-def events_in_garage():
+def garage_objects():
     info = garage("bucket", "info", "langfuse").stdout
     m = re.search(r"Objects:\s+(\d+)", info)
-    assert m and int(m.group(1)) > 0, info
+    assert m, info
+    return int(m.group(1))
+
+
+@then("event objects appear in Garage bucket langfuse")
+def events_in_garage(ctx):
+    for _ in range(15):  # the worker writes the event file asynchronously
+        if garage_objects() > ctx["objects_before"]:
+            return
+        time.sleep(4)
+    raise AssertionError(f"no new objects in bucket langfuse (still {ctx['objects_before']})")
 
 
 def s3(env, *args, endpoint=None):
@@ -581,8 +600,19 @@ def mem_limits():
 
 # ---------------------------------------------------------------- re-runs
 
+def rich_settings():
+    return {k: dc("exec", "-T", "-u", "www-data", "nextcloud", "php", "occ", "config:app:get", "richdocuments", k).stdout.strip()
+            for k in ("wopi_url", "public_wopi_url", "wopi_callback_url")}
+
+
+def ghostfolio_users():
+    return dc("exec", "-T", "ghostfolio-db", "psql", "-U", "ghostfolio", "-d", "ghostfolio", "-tAc",
+              'SELECT count(*) FROM "User"').stdout.strip()
+
+
 @when("I run apps-env and apps-setup again")
 def rerun(ctx):
+    ctx["rich"], ctx["gf_users"] = rich_settings(), ghostfolio_users()
     ctx["before"] = hashlib.sha256((STACK / ".env").read_bytes()).hexdigest()
     ctx["env_rerun"] = sh([str(STACK / "bin/init-env.sh")], check=False)
     sh([str(STACK / "bin/setup.sh"), "all"], timeout=1800)
@@ -591,6 +621,14 @@ def rerun(ctx):
 @then("apps-env refuses to overwrite .env")
 def env_refused(ctx):
     assert ctx["env_rerun"].returncode != 0 and "already exists" in ctx["env_rerun"].stderr
+
+
+@then("there is still one langfuse Garage key, one Ghostfolio user and the same Collabora settings")
+def nothing_duplicated(ctx):
+    keys = [l for l in garage("key", "list").stdout.splitlines() if re.search(r"\slangfuse\s", l + " ")]
+    assert len(keys) == 1, f"expected one Garage key named langfuse: {keys}"
+    assert ghostfolio_users() == ctx["gf_users"] == "1", "Ghostfolio user count changed or isn't 1"
+    assert rich_settings() == ctx["rich"], "Collabora settings changed on re-run"
 
 
 @then(".env, the Ghostfolio token and the Langfuse key are unchanged")

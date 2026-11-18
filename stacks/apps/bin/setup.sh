@@ -14,12 +14,17 @@ load_env
 
 set_env() { # set_env KEY VALUE: replace the KEY= line in .env (keeps mode 600)
   KEY="$1" VALUE="$2" python3 - "$ENV_FILE" <<'PY'
-import os, sys, re
+import os, sys, re, tempfile
 path, key, value = sys.argv[1], os.environ["KEY"], os.environ["VALUE"]
 text = open(path).read()
 line = f"{key}={value}"
 text = re.sub(rf"^{re.escape(key)}=.*$", lambda _: line, text, flags=re.M) if re.search(rf"^{re.escape(key)}=", text, re.M) else text + line + "\n"
-open(path, "w").write(text)
+# Write a sibling temp file (mode 600) and rename over .env: a crash never leaves a half-written .env.
+fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".env.")
+with os.fdopen(fd, "w") as f:
+    f.write(text)
+os.chmod(tmp, 0o600)
+os.replace(tmp, path)
 PY
 }
 running() { docker compose --profile ai --profile admin ps --services --status running | grep -qx "$1"; }
@@ -88,6 +93,13 @@ ghostfolio() {
   local base="http://127.0.0.1:${GHOSTFOLIO_PORT:-8453}/api/v1"
   wait_for "ghostfolio" curl -fsS "$base/health"
   if [[ -z "${GHOSTFOLIO_SECURITY_TOKEN:-}" ]]; then
+    local users
+    users="$(docker compose exec -T ghostfolio-db psql -U ghostfolio -d ghostfolio -tAc 'SELECT count(*) FROM "User"')"
+    if [[ "${users//[[:space:]]/}" != 0 ]]; then
+      echo "setup: Ghostfolio already has users but GHOSTFOLIO_SECURITY_TOKEN is empty in .env." >&2
+      echo "setup: put the admin's security token back in .env (1Password); not creating another user." >&2
+      return 1
+    fi
     local resp token
     resp="$(gf -X POST "$base/user" -d '{}')"
     token="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["accessToken"])' <<<"$resp")"

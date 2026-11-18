@@ -57,7 +57,9 @@ Stop `ai` when you're done with it.
 
 ## Security model, in short
 
-- **Every UI needs a login** from the moment `apps-up` returns. Passwords
+- **Every UI needs a login** from the moment `apps-up` returns (Stirling-PDF
+  and Langfuse load their page shell for anyone, but nothing works or shows
+  data without signing in). Passwords
   are generated into `stacks/apps/.env` (mode 600) by `mise run apps-env`; keep
   them in 1Password ("homelab apps").
 - **No self-signup** anywhere: Nextcloud has no registration app, Ghostfolio's

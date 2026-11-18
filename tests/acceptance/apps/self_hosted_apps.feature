@@ -115,6 +115,7 @@ Feature: Self-hosted apps on ubuntu-gpu, LAN and existing tailnet only
     When I run apps-env and apps-setup again
     Then apps-env refuses to overwrite .env
     And .env, the Ghostfolio token and the Langfuse key are unchanged
+    And there is still one langfuse Garage key, one Ghostfolio user and the same Collabora settings
 
   @apps
   Scenario: Docs describe every app

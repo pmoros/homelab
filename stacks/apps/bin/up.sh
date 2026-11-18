@@ -19,6 +19,12 @@ if (( want_ai )); then
   bin/setup.sh langfuse-s3
 fi
 docker compose "${profiles[@]}" up -d
-bin/setup.sh all
+if ! bin/setup.sh all; then
+  # Ghostfolio's signup is only turned off by setup.sh: don't leave it reachable half-configured.
+  docker compose stop ghostfolio >/dev/null 2>&1 || true
+  echo "up: SETUP FAILED. Ghostfolio was stopped so it isn't reachable with signup open." >&2
+  echo "up: fix the error above, then run: mise run apps-up" >&2
+  exit 1
+fi
 bin/serve.sh up >/dev/null
 docker compose --profile ai --profile admin ps --format 'table {{.Service}}\t{{.Status}}\t{{.Ports}}'
