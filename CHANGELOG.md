@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.1.7](https://github.com/pmoros/homelab/compare/v0.1.6...v0.1.7) (2026-11-18)
+
+
+### Features
+
+* workhub — notes, files, S3 and ops docs for the phone, isolated per work session ([#15](https://github.com/pmoros/homelab/issues/15)) ([4d9ae3f](https://github.com/pmoros/homelab/commit/4d9ae3f8c3c4ec959d5b8a80f6d5ed4c71886944))
+* **workhub:** sync only on main; document jarvis, VS Code web and the host port map ([#19](https://github.com/pmoros/homelab/issues/19)) ([b0a7e6b](https://github.com/pmoros/homelab/commit/b0a7e6b38bc3782bb1e96a7346ef64e698b3d50c))
+
+
+### Bug Fixes
+
+* **mise:** pin python 3.13 so pipx tools don't inherit a parent pin ([#17](https://github.com/pmoros/homelab/issues/17)) ([3c76741](https://github.com/pmoros/homelab/commit/3c767410aea946405ad3398565e5db20043d8404))
+
 ## [0.1.6](https://github.com/pmoros/homelab/compare/v0.1.5...v0.1.6) (2026-11-13)
 
 
