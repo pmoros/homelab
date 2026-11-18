@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.8](https://github.com/pmoros/homelab/compare/v0.1.7...v0.1.8) (2026-11-18)
+
+
+### Features
+
+* **apps:** self-hosted apps stack — Nextcloud+Collabora, Stirling-PDF, Gotenberg, changedetection, Ghostfolio, Langfuse, Langflow, Portainer ([#20](https://github.com/pmoros/homelab/issues/20)) ([097f57b](https://github.com/pmoros/homelab/commit/097f57b4e4c9ee70efafcf3d85a7fe60d8f04f58))
+
 ## [0.1.7](https://github.com/pmoros/homelab/compare/v0.1.6...v0.1.7) (2026-11-18)
 
 
