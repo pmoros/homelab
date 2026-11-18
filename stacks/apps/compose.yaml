@@ -1,0 +1,24 @@
+# Self-hosted apps for the homelab, reachable only from the home LAN and over
+# this host's existing Tailscale connection. Same rules as stacks/workhub:
+#   127.0.0.1:<port>  → `tailscale serve` adds tailnet-only HTTPS on the same port (bin/serve.sh)
+#   LAN_IP:<port>     → plain HTTP on the home network (only for apps whose row allows it)
+# Nothing binds 0.0.0.0. Each app has its own internal network and database.
+# Profiles: none = always on; `ai` = Langfuse + Langflow; `admin` = Portainer.
+# Settings/secrets: .env (bin/init-env.sh). Docs: the workhub docs site, Apps section.
+name: apps
+
+include:
+  - path: nextcloud/compose.yaml
+    env_file: .env
+  - path: pdf/compose.yaml
+    env_file: .env
+  - path: watch/compose.yaml
+    env_file: .env
+  - path: ghostfolio/compose.yaml
+    env_file: .env
+  - path: langfuse/compose.yaml
+    env_file: .env
+  - path: langflow/compose.yaml
+    env_file: .env
+  - path: portainer/compose.yaml
+    env_file: .env

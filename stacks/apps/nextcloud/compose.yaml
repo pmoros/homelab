@@ -1,0 +1,104 @@
+# Nextcloud: iPhone photo backup + office documents in the browser (Collabora).
+# Nextcloud and Collabora talk over this network only (split WOPI URLs, see
+# bin/setup.sh); the browser loads Collabora on https://TS_HOST:8450.
+x-nextcloud: &nextcloud
+  image: nextcloud:35.0.1-apache
+  restart: unless-stopped
+  volumes:
+    - ${APPS_DATA}/nextcloud/html:/var/www/html
+    - ${NEXTCLOUD_DATA_DIR}:/var/www/html/data
+  networks: [nextcloud]
+
+services:
+  nextcloud:
+    <<: *nextcloud
+    ports:
+      - 127.0.0.1:${NEXTCLOUD_PORT:-8449}:80
+      - ${LAN_IP:?run bin/init-env.sh}:${NEXTCLOUD_PORT:-8449}:80
+    networks:
+      nextcloud:
+        ipv4_address: 172.31.49.10 # Collabora only accepts WOPI/convert calls from this address
+    environment:
+      POSTGRES_HOST: nextcloud-db
+      POSTGRES_DB: nextcloud
+      POSTGRES_USER: nextcloud
+      POSTGRES_PASSWORD: ${NEXTCLOUD_DB_PASSWORD:?}
+      REDIS_HOST: nextcloud-redis
+      NEXTCLOUD_ADMIN_USER: ${APPS_USER:?}
+      NEXTCLOUD_ADMIN_PASSWORD: ${NEXTCLOUD_ADMIN_PASSWORD:?}
+      NEXTCLOUD_TRUSTED_DOMAINS: ${TS_HOST:?} ${LAN_IP}
+      # Requests arrive through docker-proxy from the network gateway; tailscale
+      # serve adds X-Forwarded-Proto: https. LAN requests stay plain http.
+      TRUSTED_PROXIES: 172.31.49.1 127.0.0.1
+      PHP_UPLOAD_LIMIT: 16G
+      PHP_MEMORY_LIMIT: 512M
+    depends_on:
+      nextcloud-db: {condition: service_healthy}
+      nextcloud-redis: {condition: service_started}
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://localhost/status.php"]
+      interval: 30s
+      timeout: 10s
+      start_period: 5m
+      retries: 5
+
+  nextcloud-cron: # background jobs, preview pre-generation
+    <<: *nextcloud
+    entrypoint: /cron.sh
+    volumes:
+      - ${APPS_DATA}/nextcloud/html:/var/www/html
+      - ${NEXTCLOUD_DATA_DIR}:/var/www/html/data
+      - ./crontab:/var/spool/cron/crontabs/www-data:ro
+    depends_on: [nextcloud]
+    mem_limit: 256m
+
+  nextcloud-db:
+    image: postgres:17.10-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: nextcloud
+      POSTGRES_USER: nextcloud
+      POSTGRES_PASSWORD: ${NEXTCLOUD_DB_PASSWORD:?}
+    volumes:
+      - ${APPS_DATA}/nextcloud/db:/var/lib/postgresql/data
+    networks: [nextcloud]
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nextcloud -d nextcloud"]
+      interval: 10s
+      retries: 10
+
+  nextcloud-redis:
+    image: redis:8.8.3-alpine
+    restart: unless-stopped
+    networks: [nextcloud]
+    mem_limit: 128m
+
+  collabora: # Collabora Online (CODE), loopback + tailnet only
+    image: collabora/code:26.04.5.2.1
+    restart: unless-stopped
+    ports:
+      - 127.0.0.1:${COLLABORA_PORT:-8450}:9980
+    networks: [nextcloud]
+    environment:
+      aliasgroup1: http://nextcloud:80
+      server_name: ${TS_HOST:?}:${COLLABORA_PORT:-8450}
+      username: admin
+      password: ${COLLABORA_ADMIN_PASSWORD:?}
+      dictionaries: en_US en_GB es_ES
+      # TLS is terminated by tailscale serve. Admin console off. WOPI hosts and
+      # /cool/convert-to are limited to the Nextcloud container's address.
+      extra_params: >-
+        --o:ssl.enable=false --o:ssl.termination=true
+        --o:admin_console.enable=false
+        --o:net.post_allow.host[0]=172\.31\.49\.10
+        --o:storage.wopi.host[0]=nextcloud
+    mem_limit: 1536m
+
+networks:
+  nextcloud:
+    ipam:
+      config:
+        - subnet: 172.31.49.0/24
+          gateway: 172.31.49.1

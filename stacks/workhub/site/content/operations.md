@@ -44,7 +44,23 @@ enabled for the tailnet.
 | 8447 | s3 | same | `:8447` |
 | 8448 | docs | same | `:8448` |
 
-Also on this host, and not part of the stack (see [Other phone services](../services/companions/)):
+The [apps](../apps/) stack (`stacks/apps/`, a separate compose project):
+
+| Port | App | Published on | Tailnet |
+|---|---|---|---|
+| 8449 | Nextcloud | `127.0.0.1`, `{{< param lanip >}}` | `:8449` |
+| 8450 | Collabora (opened by Nextcloud) | `127.0.0.1` only | `:8450` |
+| 8451 | Stirling-PDF | `127.0.0.1`, `{{< param lanip >}}` | `:8451` |
+| 8452 | changedetection.io | `127.0.0.1`, `{{< param lanip >}}` | `:8452` |
+| 8453 | Ghostfolio | `127.0.0.1`, `{{< param lanip >}}` | `:8453` |
+| 8454 | Gotenberg (no auth) | `127.0.0.1` only | none |
+| 8455 | Portainer (`admin` profile) | `127.0.0.1` only | `:8455` |
+| 8456 | Langfuse (`ai` profile) | `127.0.0.1`, `{{< param lanip >}}` | `:8456` |
+| 8457 | Langflow (`ai` profile) | `127.0.0.1`, `{{< param lanip >}}` | `:8457` |
+
+Databases, Redis, ClickHouse and the headless browser are never published.
+
+Also on this host, and not part of either stack (see [Other phone services](../services/companions/)):
 
 | Port | Service | Published on | Tailnet |
 |---|---|---|---|
@@ -52,7 +68,21 @@ Also on this host, and not part of the stack (see [Other phone services](../serv
 | 8444 | VS Code in the browser (→ `127.0.0.1:8000`) | `127.0.0.1` only | `:8444` |
 
 Nothing binds `0.0.0.0`, and nothing is reachable from the internet: no
-router ports, no Funnel. `tailscale serve status` lists all six.
+router ports, no Funnel. `tailscale serve status` lists every tailnet URL.
+
+## Apps stack
+
+```sh
+cd ~/repos/homelab
+mise run apps-env               # once: stacks/apps/.env + portainer/admin-password (mode 600)
+mise run apps-up                # always-on set; `-- ai`, `-- admin` for the optional profiles
+mise run apps-down -- ai        # stop a profile; `apps-down` alone stops everything
+mise run apps-setup             # re-run first-run setup (idempotent)
+mise run apps-logs -- nextcloud
+mise run apps-acceptance        # the acceptance scenarios (starts ai/admin, writes and removes test data)
+```
+
+Details, memory limits and the security model: [Apps](../apps/).
 
 ## Updating
 
@@ -68,6 +98,10 @@ Bump the pinned tag in `compose.yaml` on a branch → PR → merge →
 | FileBrowser users and shares | `~/.local/share/workhub/filebrowser` | copy |
 | Drive | `~/drive` | plain files: rsync/restic |
 | Secrets | `stacks/workhub/.env` | in 1Password "homelab workhub" |
+| Nextcloud files (photos) | `NEXTCLOUD_DATA_DIR` | restic/rsync while Nextcloud is in maintenance mode (`occ maintenance:mode --on`) |
+| App databases | Postgres in `nextcloud-db`, `ghostfolio-db`, `langfuse-db` | `docker compose exec <db> pg_dump -U <app> <app> > dump.sql` |
+| Langfuse blobs | Garage bucket `langfuse` | with the rest of Garage |
+| Apps secrets | `stacks/apps/.env`, `stacks/apps/portainer/admin-password` | in 1Password "homelab apps" |
 
 ## Troubleshooting
 
@@ -79,6 +113,10 @@ Bump the pinned tag in `compose.yaml` on a branch → PR → merge →
 | Sync log says "is on local/…, not main; skipping" | A session switched the shared `~/repos/work-sessions` checkout to its own branch. Captures are safe on disk and sync once it's back on `main`. Set `WORKHUB_SYNC_BRANCH` only if you really want another branch |
 | "file > 10 MB" in sync log | move it to the session bucket (`ws-s3`) or `drive/` |
 | S3 `AccessDenied` from an agent | it's using a bucket other than its own, or the session isn't attached |
+| `apps-up -- ai` says not enough memory | stop something (`apps-down -- ai` elsewhere, a test VM) or `--force` if you know it's fine |
+| An app keeps restarting | `mise run apps-logs -- <svc>`; look for "heap out of memory" (raise its limit) or a failed migration |
+| Office documents won't open | use the tailnet URL (the editor needs HTTPS); `mise run apps-setup` re-applies the Collabora settings |
+| changedetection: "Fetch blocked … private/reserved IP" | by design; see its page to allow LAN targets |
 | notes shows a stale page | pull to refresh. SilverBullet watches the disk and picks up changes within seconds |
 
 ## Where it runs

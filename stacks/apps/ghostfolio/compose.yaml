@@ -1,0 +1,49 @@
+# Ghostfolio: portfolio tracking. First user is created by bin/setup.sh (it
+# becomes admin), then signup is turned off.
+services:
+  ghostfolio:
+    image: ghostfolio/ghostfolio:3.97.0
+    restart: unless-stopped
+    ports:
+      - 127.0.0.1:${GHOSTFOLIO_PORT:-8453}:3333
+      - ${LAN_IP:?run bin/init-env.sh}:${GHOSTFOLIO_PORT:-8453}:3333
+    environment:
+      # No TLS: the database is only on the ghostfolio network.
+      DATABASE_URL: >-
+        postgresql://ghostfolio:${GHOSTFOLIO_DB_PASSWORD:?}@ghostfolio-db:5432/ghostfolio?connect_timeout=300&sslmode=disable
+      REDIS_HOST: ghostfolio-redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ${GHOSTFOLIO_REDIS_PASSWORD:?}
+      ACCESS_TOKEN_SALT: ${GHOSTFOLIO_ACCESS_TOKEN_SALT:?}
+      JWT_SECRET_KEY: ${GHOSTFOLIO_JWT_SECRET:?}
+    depends_on:
+      ghostfolio-db: {condition: service_healthy}
+      ghostfolio-redis: {condition: service_started}
+    networks: [ghostfolio]
+    mem_limit: 768m
+
+  ghostfolio-db:
+    image: postgres:17.10-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ghostfolio
+      POSTGRES_USER: ghostfolio
+      POSTGRES_PASSWORD: ${GHOSTFOLIO_DB_PASSWORD:?}
+    volumes:
+      - ${APPS_DATA}/ghostfolio/db:/var/lib/postgresql/data
+    networks: [ghostfolio]
+    mem_limit: 192m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ghostfolio -d ghostfolio"]
+      interval: 10s
+      retries: 10
+
+  ghostfolio-redis:
+    image: redis:8.8.3-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${GHOSTFOLIO_REDIS_PASSWORD:?}"]
+    networks: [ghostfolio]
+    mem_limit: 64m
+
+networks:
+  ghostfolio: {}

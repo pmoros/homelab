@@ -20,6 +20,10 @@ anywhere, home included, as long as Tailscale is on on the phone. The LAN
 URLs are a fallback over plain HTTP.
 {{< /note >}}
 
+Beside it, a second stack of [self-hosted apps](apps/) on ports 8449–8457:
+Nextcloud (photo backup, office documents), Stirling-PDF, Gotenberg,
+changedetection.io, Ghostfolio, and on demand Langfuse, Langflow and Portainer.
+
 ## How it fits together
 
 ```text
@@ -49,6 +53,7 @@ and over to the Mac.
 - [Phone quickstart](quickstart/): set up the iPhone in five minutes.
 - [Agentic SDLC](agentic-sdlc/): how sessions work, how to launch them, how
   to feed them from the phone, and how they're kept apart.
-- [Services](services/): what each app does and the details that matter.
+- [Services](services/): what each workhub app does and the details that matter.
+- [Apps](apps/): Nextcloud, PDF tools, page watching, portfolio, LLM tooling, Portainer.
 - [Operations](operations/): starting, stopping, updating, backups, and
   moving the stack.

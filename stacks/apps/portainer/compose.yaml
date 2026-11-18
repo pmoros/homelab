@@ -1,0 +1,21 @@
+# Portainer (profile: admin, off by default). It mounts docker.sock, which is
+# root on this host: loopback + tailnet only, never the LAN. Admin password is
+# set at first start from portainer/admin-password (bin/init-env.sh), so there
+# is no first-run window where anyone could claim it.
+services:
+  portainer:
+    image: portainer/portainer-ce:2.45.3
+    profiles: [admin]
+    restart: unless-stopped
+    command: ["--admin-password-file", "/run/admin-password"]
+    ports:
+      - 127.0.0.1:${PORTAINER_PORT:-8455}:9000
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${APPS_DATA}/portainer:/data
+      - ./admin-password:/run/admin-password:ro
+    networks: [portainer]
+    mem_limit: 256m
+
+networks:
+  portainer: {}

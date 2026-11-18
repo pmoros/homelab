@@ -1,0 +1,16 @@
+<!-- Keep ClickHouse well under its 2 GiB container limit (single node, light use). -->
+<clickhouse>
+  <max_server_memory_usage>1610612736</max_server_memory_usage>
+  <mark_cache_size>268435456</mark_cache_size>
+  <index_mark_cache_size>67108864</index_mark_cache_size>
+  <uncompressed_cache_size>0</uncompressed_cache_size>
+  <logger><level>warning</level></logger>
+  <!-- System log tables cost memory and disk and nobody reads them here. -->
+  <query_thread_log remove="1"/>
+  <trace_log remove="1"/>
+  <metric_log remove="1"/>
+  <asynchronous_metric_log remove="1"/>
+  <text_log remove="1"/>
+  <part_log remove="1"/>
+  <processors_profile_log remove="1"/>
+</clickhouse>

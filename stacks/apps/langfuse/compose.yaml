@@ -1,0 +1,132 @@
+# Langfuse v3 (profile: ai). Blobs go to the workhub Garage over its published
+# LAN port with a key that can only reach bucket "langfuse" (bin/setup.sh); no
+# workhub network is joined. ClickHouse runs with a low-memory config.
+x-langfuse-env: &langfuse-env
+  DATABASE_URL: postgresql://langfuse:${LANGFUSE_DB_PASSWORD:?}@langfuse-db:5432/langfuse
+  SALT: ${LANGFUSE_SALT:?}
+  ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY:?}
+  TELEMETRY_ENABLED: "false"
+  CLICKHOUSE_MIGRATION_URL: clickhouse://langfuse-clickhouse:9000
+  CLICKHOUSE_URL: http://langfuse-clickhouse:8123
+  CLICKHOUSE_USER: langfuse
+  CLICKHOUSE_PASSWORD: ${LANGFUSE_CLICKHOUSE_PASSWORD:?}
+  CLICKHOUSE_CLUSTER_ENABLED: "false"
+  REDIS_HOST: langfuse-redis
+  REDIS_PORT: "6379"
+  REDIS_AUTH: ${LANGFUSE_REDIS_PASSWORD:?}
+  LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+  LANGFUSE_S3_EVENT_UPLOAD_REGION: garage
+  LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://${LAN_IP:?}:8447
+  LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: ${LANGFUSE_S3_ACCESS_KEY_ID:-}
+  LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${LANGFUSE_S3_SECRET_ACCESS_KEY:-}
+  LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+  LANGFUSE_S3_EVENT_UPLOAD_PREFIX: events/
+  # Media is uploaded by the browser through presigned URLs: tailnet URL.
+  LANGFUSE_S3_MEDIA_UPLOAD_BUCKET: langfuse
+  LANGFUSE_S3_MEDIA_UPLOAD_REGION: garage
+  LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: https://${TS_HOST:?}:8447
+  LANGFUSE_S3_MEDIA_UPLOAD_ACCESS_KEY_ID: ${LANGFUSE_S3_ACCESS_KEY_ID:-}
+  LANGFUSE_S3_MEDIA_UPLOAD_SECRET_ACCESS_KEY: ${LANGFUSE_S3_SECRET_ACCESS_KEY:-}
+  LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE: "true"
+  LANGFUSE_S3_MEDIA_UPLOAD_PREFIX: media/
+  LANGFUSE_S3_BATCH_EXPORT_ENABLED: "false"
+
+services:
+  langfuse-web:
+    image: langfuse/langfuse:3.227.0
+    profiles: [ai]
+    restart: unless-stopped
+    ports:
+      - 127.0.0.1:${LANGFUSE_PORT:-8456}:3000
+      - ${LAN_IP}:${LANGFUSE_PORT:-8456}:3000
+    environment:
+      <<: *langfuse-env
+      NEXTAUTH_URL: https://${TS_HOST}:${LANGFUSE_PORT:-8456}
+      NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET:?}
+      AUTH_DISABLE_SIGNUP: "true"
+      LANGFUSE_INIT_ORG_ID: homelab
+      LANGFUSE_INIT_ORG_NAME: homelab
+      LANGFUSE_INIT_PROJECT_ID: default
+      LANGFUSE_INIT_PROJECT_NAME: default
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:?}
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: ${LANGFUSE_SECRET_KEY:?}
+      LANGFUSE_INIT_USER_EMAIL: ${LANGFUSE_EMAIL:?}
+      LANGFUSE_INIT_USER_NAME: ${APPS_USER:?}
+      LANGFUSE_INIT_USER_PASSWORD: ${LANGFUSE_PASSWORD:?}
+      # Node otherwise caps the heap near 512 MB and the web app crashes on start.
+      NODE_OPTIONS: --max-old-space-size=1152
+    depends_on: &langfuse-deps
+      langfuse-db: {condition: service_healthy}
+      langfuse-clickhouse: {condition: service_healthy}
+      langfuse-redis: {condition: service_started}
+    networks: [langfuse]
+    mem_limit: 1536m
+
+  langfuse-worker:
+    image: langfuse/langfuse-worker:3.227.0
+    profiles: [ai]
+    restart: unless-stopped
+    environment:
+      <<: *langfuse-env
+      NODE_OPTIONS: --max-old-space-size=768
+    depends_on: *langfuse-deps
+    networks: [langfuse]
+    mem_limit: 1g
+
+  langfuse-db:
+    image: postgres:17.10-alpine
+    profiles: [ai]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: langfuse
+      POSTGRES_USER: langfuse
+      POSTGRES_PASSWORD: ${LANGFUSE_DB_PASSWORD:?}
+    volumes:
+      - ${APPS_DATA}/langfuse/db:/var/lib/postgresql/data
+    networks: [langfuse]
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U langfuse -d langfuse"]
+      interval: 10s
+      retries: 10
+
+  langfuse-clickhouse:
+    image: clickhouse/clickhouse-server:25.8.33.6-alpine
+    profiles: [ai]
+    restart: unless-stopped
+    user: "${PUID:-1000}:${PGID:-1000}" # owns the bind-mounted data dirs
+    environment:
+      CLICKHOUSE_DB: default
+      CLICKHOUSE_USER: langfuse
+      CLICKHOUSE_PASSWORD: ${LANGFUSE_CLICKHOUSE_PASSWORD:?}
+    volumes:
+      - ${APPS_DATA}/langfuse/clickhouse:/var/lib/clickhouse
+      - ${APPS_DATA}/langfuse/clickhouse-logs:/var/log/clickhouse-server
+      - ./clickhouse/low-memory.xml:/etc/clickhouse-server/config.d/low-memory.xml:ro
+      - ./clickhouse/low-memory-users.xml:/etc/clickhouse-server/users.d/low-memory-users.xml:ro
+    networks: [langfuse]
+    mem_limit: 2g
+    ulimits:
+      nofile: {soft: 262144, hard: 262144}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8123/ping || exit 1"]
+      interval: 10s
+      retries: 20
+
+  langfuse-redis:
+    image: redis:8.8.3-alpine
+    profiles: [ai]
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --requirepass
+      - ${LANGFUSE_REDIS_PASSWORD:?}
+      - --maxmemory
+      - 200mb
+      - --maxmemory-policy
+      - noeviction # Langfuse queues must never be evicted
+    networks: [langfuse]
+    mem_limit: 256m
+
+networks:
+  langfuse: {}
