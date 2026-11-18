@@ -15,7 +15,7 @@ links for this session"*.
 | A thought that isn't tied to a session yet | `work/INBOX.md` | notes → INBOX, one line at the top: `- 2026-11-16 18:05 — …`. Later, `#triage-inbox` turns it into a Work Item |
 | Context, requirements or feedback for a session | `sessions/<id>/journal/<today>.md` | open the session's **journal** link and type or paste |
 | Acceptance criteria | `sessions/<id>/SPEC.md` | open the **spec** link. Keep Given/When/Then. Gate A reviews it |
-| A one-off instruction to the agent right now | the agent itself | herdr mobile / jarvis |
+| A one-off instruction to the agent right now | the agent itself | herdr mobile / [jarvis](../../services/companions/) |
 
 Then tell the agent: *"read today's journal"* or *"SPEC.md changed, re-check
 it"*. It reads the same file you just saved. Nothing has to sync first.

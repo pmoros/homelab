@@ -9,6 +9,9 @@
 #   sessions and a capture can be reverted on its own.
 # - Files over WORKHUB_MAX_FILE_MB (default 10) are never committed: they
 #   belong in the session's S3 bucket. They're reported, not deleted.
+# - Only runs while the checkout is on WORKHUB_SYNC_BRANCH (default main). A
+#   session that switched the shared checkout to its own branch is left alone;
+#   captures stay on disk (agents still see them) and sync once it's back.
 # - Any failure (rebase conflict, a secret found) stops before the push:
 #   `journalctl --user -u workhub-sync`.
 set -euo pipefail
@@ -19,6 +22,13 @@ cd "$REPO"
 
 # An agent (or you) is mid-git-operation: try again next tick.
 [[ -e .git/index.lock || -d .git/rebase-merge || -d .git/rebase-apply ]] && exit 0
+# Someone switched the shared checkout to another branch: don't commit onto it or push it.
+want="${WORKHUB_SYNC_BRANCH:-main}"
+branch="$(git symbolic-ref --quiet --short HEAD || echo '(detached)')"
+if [[ "$branch" != "$want" ]]; then
+  echo "sync: $REPO is on $branch, not $want; skipping this run" >&2
+  exit 0
+fi
 # Never mix our commits into something already staged by someone else.
 git diff --cached --quiet || { echo "sync: index already has staged changes; skipping this run" >&2; exit 0; }
 
@@ -51,7 +61,6 @@ for g in "${!groups[@]}"; do
 done
 
 git fetch -q origin
-branch="$(git symbolic-ref --short HEAD)"
 if ! git rebase -q --autostash "origin/$branch"; then
   git rebase --abort
   echo "sync: rebase on origin/$branch conflicts; resolve by hand in $REPO" >&2

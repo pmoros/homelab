@@ -16,3 +16,5 @@ serve` adds HTTPS on the same port number for the tailnet.
 | docs | built from `site/` (Hugo 0.165 → nginx 1.30) | 8448 | none, built into the image |
 
 Not sure which one to use? Start with [Which tool when](choosing/).
+jarvis (8443) and VS Code in the browser (8444) also run on this host:
+[Other phone services](companions/).
