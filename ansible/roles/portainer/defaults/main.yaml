@@ -1,3 +1,6 @@
 ---
 portainer_image: portainer/portainer-ce:lts
 portainer_https_port: 9443
+# Portainer mounts docker.sock (root on the host): never publish it on every
+# interface. Reach it over SSH/Tailscale serve, or set a LAN address on purpose.
+portainer_bind_address: 127.0.0.1

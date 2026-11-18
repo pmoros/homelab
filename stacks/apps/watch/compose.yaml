@@ -1,0 +1,36 @@
+# changedetection.io + a headless Chrome (sockpuppetbrowser) for JS-rendered
+# pages. The browser is never published; only changedetection talks to it.
+services:
+  changedetection:
+    image: dgtlmoon/changedetection.io:0.60.10
+    restart: unless-stopped
+    ports:
+      - 127.0.0.1:${CHANGEDETECTION_PORT:-8452}:5000
+      - ${LAN_IP:?run bin/init-env.sh}:${CHANGEDETECTION_PORT:-8452}:5000
+    environment:
+      PLAYWRIGHT_DRIVER_URL: ws://sockpuppetbrowser:3000
+      BASE_URL: https://${TS_HOST:?}:${CHANGEDETECTION_PORT:-8452}
+      HIDE_REFERER: "true"
+      SALTED_PASS: ${CHANGEDETECTION_SALTED_PASS:?} # password from the first start (bin/init-env.sh)
+    # Runs as root (the image ignores PUID/PGID); its datastore is root-owned.
+    volumes:
+      - ${APPS_DATA}/changedetection:/datastore
+    depends_on: [sockpuppetbrowser]
+    networks: [watch]
+    mem_limit: 512m
+
+  sockpuppetbrowser:
+    image: dgtlmoon/sockpuppetbrowser:0.0.3
+    restart: unless-stopped
+    # Upstream's recommended setting: Chrome's own sandbox needs SYS_ADMIN. The
+    # container has no published port and is reachable only by changedetection.
+    cap_add: [SYS_ADMIN]
+    environment:
+      SCREEN_WIDTH: "1920"
+      SCREEN_HEIGHT: "1080"
+      MAX_CONCURRENT_CHROME_PROCESSES: "3"
+    networks: [watch]
+    mem_limit: 768m
+
+networks:
+  watch: {}

@@ -13,6 +13,10 @@ All three tools can hold "a file for a session", so the choice comes down to
 - **A file you want to look at, keep in git, or share as a link:** use **files**.
 - **Something big, binary or machine-made, or anything a script moves:** use **s3**.
 - **How the stack works:** see **docs** (this site).
+- **Photos off the iPhone, or editing a Word/Excel file:** [Nextcloud](../../apps/nextcloud/).
+- **Doing something to a PDF yourself:** [Stirling-PDF](../../apps/stirling-pdf/). **Making PDFs from code:** [Gotenberg](../../apps/gotenberg/).
+- **Being told when a web page changes:** [changedetection](../../apps/changedetection/), rather than asking an agent to check it.
+- **Money:** [Ghostfolio](../../apps/ghostfolio/). **LLM traces and flows:** [Langfuse](../../apps/langfuse/), [Langflow](../../apps/langflow/). **Containers:** [Portainer](../../apps/portainer/).
 - **Telling an agent what to do, or approving it:** not workhub. Use **jarvis** or herdr mobile
   ([Other phone services](../companions/)).
 
@@ -98,6 +102,19 @@ All three tools can hold "a file for a session", so the choice comes down to
 5. *Keep agents apart.* Two sessions running at once each get their own bucket.
    A prompt-injected agent in one can't read the other's bucket. Tested:
    AccessDenied.
+
+## workhub or an app?
+
+| Situation | Use | Why not the other |
+|---|---|---|
+| Screenshot for an agent | **files** (session `files/`) | Nextcloud photos aren't in the session folder or git |
+| The whole camera roll | **Nextcloud** auto-upload | files has no background upload from iOS |
+| A `.docx` to read or annotate | **Nextcloud** (Collabora) | files only previews it |
+| A `.docx` an agent should read | **files** (session `files/`) | the agent reads the session folder, not Nextcloud |
+| Merge or OCR a PDF yourself | **Stirling-PDF** | — |
+| An agent turns its HTML report into a PDF | **Gotenberg** (`127.0.0.1:8454`) | Stirling-PDF needs a login and a browser |
+| Big binary output from an agent | **s3** (session bucket) | Nextcloud isn't per-session and has no per-session keys |
+| "Tell me when this page changes" | **changedetection** | an agent would need a schedule and a browser |
 
 ## Combining them
 

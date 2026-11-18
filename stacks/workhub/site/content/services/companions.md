@@ -13,7 +13,8 @@ are, how they fit, and what to keep in mind.
 |---|---|---|---|
 | 8443 | **jarvis**: voice and text control of herdr agents | Talk to agents, hear when one is blocked, approve or reject it | `~/jarvis` (README) |
 | 8444 | **VS Code in the browser** (`code serve-web`) | A full editor and terminal on the host when the phone isn't enough (iPad, borrowed laptop) | `~/.config/code-serve-web` |
-| 8445–8448 | workhub | Notes, files, S3, these docs | this stack |
+| 8445–8448 | workhub | Notes, files, S3, these docs | `stacks/workhub` |
+| 8449–8457 | [apps](../../apps/) | Nextcloud, Stirling-PDF, changedetection, Ghostfolio, Langfuse, Langflow, Portainer (Gotenberg: host only) | `stacks/apps` |
 
 Both use the same pattern as workhub: they listen on `127.0.0.1`, and
 `tailscale serve` adds tailnet-only HTTPS on that port. Neither has a LAN or

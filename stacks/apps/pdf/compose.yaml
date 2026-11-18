@@ -1,0 +1,37 @@
+# Stirling-PDF (PDF toolbox for people, login on) and Gotenberg (PDF API for
+# scripts/agents on this host: no auth, so loopback only).
+services:
+  stirling-pdf:
+    image: stirlingtools/stirling-pdf:3.2.2
+    restart: unless-stopped
+    ports:
+      - 127.0.0.1:${STIRLING_PORT:-8451}:8080
+      - ${LAN_IP:?run bin/init-env.sh}:${STIRLING_PORT:-8451}:8080
+    environment:
+      SECURITY_ENABLELOGIN: "true"
+      SECURITY_INITIALLOGIN_USERNAME: ${APPS_USER:?}
+      SECURITY_INITIALLOGIN_PASSWORD: ${STIRLING_PASSWORD:?}
+      DISABLE_ADDITIONAL_FEATURES: "false"
+      SYSTEM_DEFAULTLOCALE: en-US
+      LANGS: en_GB,es_ES
+    volumes:
+      - ${APPS_DATA}/stirling/configs:/configs
+      - ${APPS_DATA}/stirling/logs:/logs
+      - ${APPS_DATA}/stirling/pipeline:/pipeline
+    networks: [stirling]
+    mem_limit: 1536m
+
+  gotenberg:
+    image: gotenberg/gotenberg:8.39.0
+    restart: unless-stopped
+    ports:
+      - 127.0.0.1:${GOTENBERG_PORT:-8454}:3000
+    # Chromium can fetch any URL it's given: trusted local callers only. The
+    # default deny list (no file:// outside /tmp) stays in place.
+    command: ["gotenberg", "--api-timeout=60s", "--log-level=warn"]
+    networks: [gotenberg]
+    mem_limit: 512m
+
+networks:
+  stirling: {}
+  gotenberg: {}

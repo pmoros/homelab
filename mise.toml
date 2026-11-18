@@ -154,6 +154,31 @@ run = "stacks/workhub/bin/workhub-session.sh"
 description = "workhub: commit (one per session) + push phone captures in work-sessions now"
 run = "stacks/workhub/bin/sync-work-sessions.sh"
 
+[tasks.apps-env]
+description = "apps: write stacks/apps/.env (LAN IP, tailnet name, ports, fresh secrets)"
+run = "stacks/apps/bin/init-env.sh"
+
+[tasks.apps-up]
+description = "apps: start the always-on apps (-- ai, admin for the optional profiles; --force skips the memory check)"
+run = "stacks/apps/bin/up.sh"
+
+[tasks.apps-down]
+description = "apps: stop everything, or only a profile (-- ai | admin). Data is kept"
+run = "stacks/apps/bin/down.sh"
+
+[tasks.apps-logs]
+description = "apps: follow logs (narrow with -- <service>)"
+dir = "{{config_root}}/stacks/apps"
+run = "docker compose --profile ai --profile admin logs -f --tail=100"
+
+[tasks.apps-setup]
+description = "apps: idempotent first-run setup (Nextcloud occ, Ghostfolio admin, Langfuse S3 key)"
+run = "stacks/apps/bin/setup.sh"
+
+[tasks.apps-acceptance]
+description = "apps: acceptance scenarios on ubuntu-gpu (starts the ai/admin profiles, writes and removes test data)"
+run = "uv run --no-project --with pytest==8.* --with pytest-bdd==8.* pytest tests/acceptance/test_apps.py -m apps"
+
 [tasks.ci]
 description = "Everything CI runs (no Proxmox access needed)"
 run = ["mise run lint", "mise run test"]

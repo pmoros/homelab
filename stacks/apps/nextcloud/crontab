@@ -1,0 +1,4 @@
+# www-data crontab for the nextcloud-cron container (busybox crond).
+*/5 * * * * php -f /var/www/html/cron.php
+# Previews for new uploads (previewgenerator app), so iPhone photos browse fast.
+*/10 * * * * php /var/www/html/occ preview:pre-generate --no-interaction -q
